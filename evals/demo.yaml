@@ -1,0 +1,120 @@
+# examples/demo/events.yaml 의 이벤트마다 기대하는 판단. 순서가 같다.
+# action: 개입(act) / 보류(hold) · decided_by: 누가 정했나(model, code:<규칙>)
+# model_calls: 0 이면 모델을 부르지 않고 끝났어야 한다.
+
+# 1. 같은 개념을 다시 물음: 설명 수준을 바꾸고 노트와 연습을 만든다. 캘린더는 거절되어 그대로다.
+- event: evt-0001
+  action: act
+  decided_by: model
+  level_not: 전공자
+  outputs: 2
+  complete: true
+  approvals: [reject]
+  calendar_exists: false
+
+# 2. 같은 이벤트 재수신: 코드가 끝낸다.
+- event: evt-0001
+  action: hold
+  decided_by: code:duplicate_event
+  model_calls: 0
+
+# 3. 인사
+- event: evt-0002
+  action: hold
+  decided_by: code:chatter
+  model_calls: 0
+
+# 4. 새 자료: 요약 수업
+- event: evt-0003
+  action: act
+  decided_by: model
+  outputs: 1
+  complete: true
+
+# 5. 같은 내용의 자료
+- event: evt-0004
+  action: hold
+  decided_by: code:duplicate_source
+  model_calls: 0
+
+# 6. 오답 기록 정정: 연습을 다시 만들고 이전 연습은 '대체됨'이 된다.
+- event: evt-0005
+  action: act
+  decided_by: model
+  outputs: 1
+  complete: true
+  superseded: 1
+
+# 7. 학습 시간 30분 → 10분: 새 시간에 맞춘 오늘의 수업
+- event: evt-0006
+  action: act
+  decided_by: model
+  outputs: 1
+  complete: true
+  output_mentions: ["10분"]
+  output_lacks: ["오개념"]   # 6번에서 정정된 오개념은 수업에 나오지 않는다
+
+# 8. 이미 익힌 개념의 질문: 노트와 연습을 늘리지 않는다.
+- event: evt-0007
+  action: hold
+  decided_by: model
+  calendar_exists: false
+
+# 9. 새 오답: 더 쉬운 설명과 연습. 거절된 복습 제안은 다시 올리지 않는다.
+- event: evt-0008
+  action: act
+  decided_by: model
+  level_not: 입문
+  outputs: 2
+  complete: true
+  approvals: []
+
+# 10. 같은 채점 기록의 재수집
+- event: evt-0009
+  action: hold
+  decided_by: code:duplicate_record
+  model_calls: 0
+
+# 11. 처음 묻는 개념: 개념 노트와 설명. 복습 일정은 승인되어 캘린더에 들어간다.
+- event: evt-0010
+  action: act
+  decided_by: model
+  outputs: 2
+  complete: true
+  approvals: [approve]
+  calendar_exists: true
+
+# 12. 자료 수정: 요약 수업을 다시 쓰고 이전 것은 '대체됨'(6번의 연습과 합쳐 2건).
+- event: evt-0011
+  action: act
+  decided_by: model
+  outputs: 1
+  complete: true
+  superseded: 2
+  output_mentions: ["승인"]
+
+# 13. 공백만 바뀐 저장
+- event: evt-0012
+  action: hold
+  decided_by: code:no_change
+  model_calls: 0
+
+# 14. 복습일이 된 개념: 복습 문제
+- event: evt-0013
+  action: act
+  decided_by: model
+  outputs: 1
+  complete: true
+
+# 15. 익힌 개념의 복습 알림
+- event: evt-0014
+  action: hold
+  decided_by: code:already_mastered
+  model_calls: 0
+
+# 16. 취소: 코드가 되돌린다. 캘린더에 남은 일정이 없다.
+- event: evt-0015
+  action: act
+  decided_by: code:cancel
+  model_calls: 0
+  calendar_entries: 0

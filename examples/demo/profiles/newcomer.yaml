@@ -1,0 +1,6 @@
+# 대조 재생용 프로필. 예제 프로필에 덮어쓴다: 같은 이벤트, 다른 사용자.
+#   uv run python scripts/replay.py --profile examples/demo/profiles/newcomer.yaml
+honorific: 대표님
+goal: 에이전틱 AI가 무엇인지 비전공자에게 설명할 수 있을 만큼만 이해한다
+level: 입문
+explanation_style: 원리 위주

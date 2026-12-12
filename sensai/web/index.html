@@ -1,0 +1,1386 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<script>   // 깜빡임 없이 테마를 먼저 정한다: 저장된 선택, 없으면 기기의 설정
+  (() => { const t = localStorage.getItem("sensai-theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); })();
+</script>
+<title>SensAI</title>
+<style>
+  /* 화면 사용법은 docs/USER_GUIDE.md 참고 */
+  /* 다크(기본): 검은 바탕에 노란 AI. 라이트: 흰 바탕에 남색 AI. 색은 전부 여기서 정한다 */
+  :root { --a:255,214,10; --w:255,122,26; --b:255,92,108; --c:190,160,255; --d:150,150,140;
+          --bg:#000; --panel:rgba(18,18,16,.62); --solid:#0c0c0a; --field:rgba(0,0,0,.6); --text:#f2f0e6; --text2:#c9c6b8;
+          --glow:1; --grid:.045; --on-warn:#1a0c00;
+          --line:rgba(var(--a),.24); --dim:rgb(var(--d)); --accent:rgb(var(--a)); --warn:rgb(var(--w)); --bad:rgb(var(--b)); --code:rgb(var(--c));
+          --board:#1d4a3a; --board2:#143629; --frame:#b98a55; --frame2:#7d5730; --chalk:#f3f0e2; --chalk2:#b9cbbd; --dust:.06; --bpanel:rgba(0,0,0,.14); --bfield:rgba(0,0,0,.2);
+          --ck1:243,240,226; --ck2:255,214,10; --ck3:255,150,165; --ck4:140,205,255;
+          --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; color-scheme:dark; }
+  :root[data-theme="light"] { --a:14,42,120; --w:214,84,0; --b:200,30,55; --c:108,62,200; --d:92,104,134;
+          --bg:#fff; --panel:rgba(255,255,255,.78); --solid:#fff; --field:rgba(244,246,252,.9); --text:#0a1430; --text2:#3a4666;
+          --glow:.35; --grid:.06; --on-warn:#fff; --line:rgba(var(--a),.2); color-scheme:light;
+          --board:#fdfdfb; --board2:#f1f3f6; --frame:#c5cad4; --frame2:#8e96a6; --chalk:#0a1430; --chalk2:#5c6886; --dust:0; --bpanel:rgba(14,42,120,.035); --bfield:#fff;
+          --ck1:14,42,120; --ck2:200,30,55; --ck3:20,130,80; --ck4:20,20,24; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body { margin:0; color:var(--text); font:14px/1.6 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+         background:
+           radial-gradient(ellipse 60% 50% at 50% 34%, rgba(var(--a),calc(var(--grid) * 2)), transparent 70%),
+           linear-gradient(rgba(var(--a),var(--grid)) 1px, transparent 1px) 0 0 / 100% 36px,
+           linear-gradient(90deg, rgba(var(--a),var(--grid)) 1px, transparent 1px) 0 0 / 36px 100%,
+           var(--bg); background-attachment: fixed; }
+  .tag { font:11px var(--mono); letter-spacing:.08em; color:var(--dim); border:1px solid var(--line); padding:2px 9px; white-space:nowrap; }
+  #theme { min-width:64px; }
+  .tag.cloud { color:var(--bad); border-color:var(--bad); }
+  /* 오늘의 띠: 수업과 일정처럼 한 개념보다 큰 것은 여기에 둔다 */
+  body { --today:0px; } body.has-todo { --today:48px; }
+  #today { display:flex; align-items:center; gap:10px; height:var(--today); padding:0 var(--pad); border-bottom:1px solid var(--line); font-size:12.5px; overflow:hidden; white-space:nowrap; background:rgba(var(--w),.06); }
+  #today[hidden] { display:none; } #today b { font:600 10.5px var(--mono); letter-spacing:.1em; color:var(--warn); flex:none; }
+  #today span { min-width:0; overflow:hidden; text-overflow:ellipsis; } #today button { flex:none; padding:3px 12px; }
+  .tl { display:grid; grid-template-columns:92px 132px 1fr; gap:2px 12px; padding:6px 0; border-bottom:1px solid rgba(var(--a),.1); font-size:12.5px; } .tl.now { background:rgba(var(--a),.07); } .tl a { cursor:pointer; }
+  .col { display:flex; flex-direction:column; gap:14px; min-height:0; }
+  section { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:2px; display:flex; flex-direction:column; min-height:0;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  h2 { font:600 11px var(--mono); letter-spacing:.14em; color:var(--accent); margin:0; padding:9px 12px 8px; border-bottom:1px solid var(--line); text-transform:uppercase; }
+  h2 .dim { letter-spacing:0; text-transform:none; font-family:inherit; font-weight:400; }
+  .body { padding:10px 12px; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .grow { flex:1; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  td, th { text-align:left; padding:4px 4px; border-bottom:1px solid rgba(var(--a),.1); vertical-align:top; }
+  th { color:var(--dim); font:500 10.5px var(--mono); letter-spacing:.1em; }
+  .dim { color:var(--dim); } .small { font-size:12px; }
+  code { font-family:var(--mono); font-size:12px; color:var(--accent); }
+
+  /* 왼쪽: 컴포넌트. 열 전체가 스크롤된다 */
+  .panels { overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding:1px; }
+  .panels .toc-sec { flex:0 1 auto; min-height:180px; }
+  .panels .srcs .body { flex:1; min-height:0; max-height:none; }
+  /* 설정 패널의 사용량과 상단 상태 */
+  .gauges { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px 18px; font-family:var(--mono); text-align:center; margin-top:6px; }
+  .gauge b { display:block; font-size:20px; font-weight:500; color:var(--accent); font-variant-numeric:tabular-nums; line-height:1.1; text-shadow:0 0 10px rgba(var(--a),calc(.5 * var(--glow))); }
+  .gauge span { font-size:10px; letter-spacing:.14em; color:var(--dim); }
+  .gauge.code b { color:var(--code); text-shadow:0 0 10px rgba(var(--c),calc(.5 * var(--glow))); }
+  #status { text-align:center; font:12px var(--mono); letter-spacing:.14em; color:var(--accent); min-height:20px; }
+  #status.wait { color:var(--warn); } #status.error { color:var(--bad); }
+  #ask { width:min(600px, 92vw); } #ask .body { padding:12px 14px; } #ask .card:last-child { margin-bottom:0; }
+  #status.wait { cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .src { display:flex; gap:8px; align-items:flex-start; padding:5px 2px; border-bottom:1px solid rgba(var(--a),.1); cursor:pointer; font-size:12.5px; }
+  .src:hover { background:rgba(var(--a),.06); }
+  .src .name { overflow-wrap:anywhere; min-width:0; } .src:not(.on) .name { color:var(--text2); } .src .tags { display:block; }
+  /* 오른쪽: 대화 */
+  .talk { flex:1; }
+  #chat { flex:1; }
+  .msg { margin:0 0 12px; max-width:92%; animation: appear .2s ease-out; }
+  @keyframes appear { from { opacity:0; transform:translateY(4px); } }
+  .msg .who { font:10.5px var(--mono); letter-spacing:.1em; color:var(--dim); margin-bottom:3px; }
+  .msg .bubble { border-left:2px solid var(--accent); padding:6px 12px; background:rgba(var(--a),.05); overflow-wrap:anywhere; }
+  .msg.user { margin-left:auto; } .msg.user .who { text-align:right; }
+  .msg.user .bubble { border-left:none; border-right:2px solid var(--dim); background:rgba(var(--d),.08); }
+  .msg.hold .bubble { border-color:var(--dim); color:var(--text2); } .msg.wait .bubble { border-color:var(--warn); } .msg.error .bubble { border-color:var(--bad); }
+  .md h3 { font:600 11px var(--mono); letter-spacing:.12em; color:var(--accent); margin:10px 0 3px; } .md p { margin:4px 0; } .md ul { margin:4px 0; padding-left:18px; }
+  form.say { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
+  input[type=text], input[type=password], textarea, select { flex:1; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:2px; padding:8px 10px; font:inherit; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline:1px solid var(--accent); box-shadow:0 0 0 3px rgba(var(--a),.15); }
+  textarea { width:100%; min-height:64px; resize:vertical; }
+  .card { border:1px solid var(--warn); padding:9px 11px; margin-bottom:10px; background:rgba(var(--w),.06); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 18px rgba(var(--w),.35); } }
+  .card .ask { color:var(--warn); font:12px var(--mono); margin-bottom:4px; overflow-wrap:anywhere; }
+  .rec { border-bottom:1px solid rgba(var(--a),.1); padding:7px 0; cursor:pointer; }
+  .rec:hover { background:rgba(var(--a),.05); }
+  .pill { display:inline-block; font:10.5px var(--mono); letter-spacing:.06em; padding:0 7px; border:1px solid var(--line); margin-right:4px; color:var(--dim); }
+  .pill.act { color:var(--accent); border-color:var(--accent); } .pill.wait { color:var(--warn); border-color:var(--warn); }
+  .pill.code { color:var(--code); border-color:rgba(var(--c),.5); }
+  a { color:var(--accent); }
+  dialog { background:var(--solid); color:var(--text); border:1px solid var(--accent); border-radius:2px; width:min(860px, 92vw); max-height:86vh; padding:0; box-shadow:0 0 40px rgba(var(--a),.25); }
+  .drop { border:1px dashed var(--line); padding:26px 14px; text-align:center; color:var(--dim); cursor:pointer; } .drop.over, .drop:hover { border-color:var(--accent); color:var(--text); }
+  .pick { display:flex; gap:8px; align-items:flex-start; padding:7px 2px; border-bottom:1px solid rgba(var(--a),.1); font-size:12.5px; } .pick input { margin-top:3px; } .pick > span { min-width:0; overflow-wrap:anywhere; }
+  .card .what { font-size:13.5px; margin-bottom:2px; }
+  #me label { display:block; margin:14px 0 5px; } #me input[type=text], #me textarea, #me select { width:100%; }
+  dialog::backdrop { background:rgba(0,0,0,.55); backdrop-filter: blur(3px); }
+  dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; padding:14px 16px; font:12.5px/1.6 var(--mono); }
+  dialog .bar { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--solid); }
+  /* 칠판: 교실의 칠판. 테두리, 칠판 면, 분필받침. 켜면 왼쪽 열 자리에 넓게 놓인다 */
+  .boardcol { display:none; }
+  .board { flex:1; border:11px solid var(--frame); border-bottom:none; border-radius:5px 5px 0 0; background:var(--board); backdrop-filter:none;
+           box-shadow: inset 0 0 0 1px var(--frame2), inset 0 2px 14px rgba(0,0,0,.35), 0 0 0 1px var(--frame2); }
+  .board::before, .board::after { display:none; }
+  #boardScroll { flex:1; padding:0; color:var(--chalk); --text:var(--chalk); --dim:var(--chalk2); --text2:var(--chalk2); --panel:var(--bpanel); --field:var(--bfield);
+                 scrollbar-color:var(--chalk2) transparent;
+                 background: radial-gradient(ellipse 70% 50% at 28% 18%, rgba(255,255,255,var(--dust)), transparent 70%),
+                             radial-gradient(ellipse 50% 40% at 80% 85%, rgba(255,255,255,calc(var(--dust) * .7)), transparent 70%),
+                             linear-gradient(160deg, var(--board), var(--board2)); }
+  #boardWrap { position:relative; min-height:100%; padding:14px 22px 30px; }
+  .btop { position:relative; z-index:2; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-end; justify-content:space-between;
+          padding-bottom:8px; margin-bottom:12px; border-bottom:2px dashed rgba(var(--ck1),.35); }
+  .btitle { font-size:18px; font-weight:600; line-height:1.3; color:var(--chalk); } .btitle small { display:block; font:12px var(--mono); letter-spacing:.08em; color:var(--chalk2); font-weight:400; }
+  /* 장면 단추는 칠판에 붙인 자석이다 */
+  .scenes button::before { content:""; width:13px; height:13px; border-radius:50%; background:rgb(var(--mag)); box-shadow: inset -2px -2px 3px rgba(0,0,0,.35), 0 1px 2px rgba(0,0,0,.4); }
+  .scenes button:nth-child(1) { --mag:var(--ck1); } .scenes button:nth-child(2) { --mag:var(--ck2); } .scenes button:nth-child(3) { --mag:var(--ck3); } .scenes button:nth-child(4) { --mag:var(--ck4); }
+  #boardBody { font-size:14.5px; line-height:1.75; overflow-wrap:anywhere; text-shadow:0 0 1px rgba(var(--ck1),calc(var(--dust) * 6)); }
+  #boardBody.md h3 { font-size:12px; margin:18px 0 6px; } #boardBody.md p { margin:8px 0; }
+  #ink { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  body.pen #ink { pointer-events:auto; touch-action:none; cursor:crosshair; }
+  /* 분필받침: 분필(펜의 색), 지우개, 장면 넘기기 */
+  .tray { flex:none; display:flex; align-items:center; gap:10px; padding:0 12px; height:46px; margin:0 -11px; border-radius:0 0 5px 5px;
+          background:linear-gradient(180deg, var(--frame2) 0 4px, var(--frame) 4px 100%); box-shadow:0 6px 14px rgba(0,0,0,.35); color:var(--board2); }
+  .tray .lbl { font:11px var(--mono); letter-spacing:.08em; color:#14181f; opacity:.75; white-space:nowrap; flex:none; }
+  /* 칠판의 제목: 왼쪽의 개념 목록이 보이지 않는 폭에서는 제목이 개념을 고르는 상자가 된다 */
+  #boardConcept { display:none; flex:none; width:100%; max-width:100%; padding:2px 4px 2px 0; font-size:18px; font-weight:600; color:var(--chalk); background:transparent; border:none; border-bottom:1px dashed rgba(var(--ck1),.5); border-radius:0; }
+  @media (max-width: 1099px) { #boardConcept { display:block; } #boardTitle { display:none; } }
+  .tray button.nav { padding:4px 11px; font-size:11px; white-space:nowrap; flex:none; color:#14181f; border-color:var(--frame2); background:rgba(255,255,255,.55); }
+  .tray .mid2 { display:flex; align-items:center; gap:9px; min-width:0; } .tray #replay { margin-left:auto; }
+  .bmeta { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:8px; }
+  .write > *, .dg .st { animation: chalk .45s ease-out both; animation-delay: calc(var(--i, 0) * .32s); }
+  @keyframes chalk { from { opacity:0; transform:translateX(-8px); } }
+  .dg { display:block; width:100%; max-width:720px; margin:0 auto; }
+  .dg rect { fill:rgba(var(--a),.07); stroke:var(--accent); stroke-width:1.5; } .dg text { fill:var(--text); font-size:14px; }
+  .dg path { fill:none; stroke:var(--accent); stroke-width:1.8; } .dg polygon, .dg circle { fill:var(--accent); } .dg .no { fill:var(--bg); font:600 10px var(--mono); }
+  .note { border-left:2px solid var(--warn); padding:4px 12px; margin:14px 0; background:rgba(var(--w),.06); }
+  .note b:first-child, .ask2 b:first-child { display:block; font:600 11px var(--mono); letter-spacing:.12em; color:var(--warn); }
+  .ask2 { border-left:2px solid var(--accent); padding:4px 12px; margin:14px 0; background:rgba(var(--a),.06); } .ask2 b:first-child { color:var(--accent); }
+  .cardrow { display:grid; grid-template-columns:92px 1fr; gap:4px 14px; padding:14px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .cardrow b { font:600 11px var(--mono); letter-spacing:.12em; color:var(--accent); } .cardrow.miss b { color:var(--warn); } .cardrow span { font-size:15px; }
+  .q { border:1px solid var(--line); padding:12px 14px; margin-bottom:14px; background:var(--panel); }
+  .q .qn { font:600 11px var(--mono); letter-spacing:.12em; color:var(--accent); margin-bottom:2px; }
+  .q textarea { margin-top:8px; min-height:56px; font-size:14px; } .q .row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .q.right { border-color:var(--accent); } .q.wrong { border-color:var(--bad); } .q.open { border-color:var(--warn); }
+  .q dl { margin:8px 0 0; display:grid; grid-template-columns:64px 1fr; gap:4px 10px; font-size:14px; } .q dt { color:var(--dim); font:11px var(--mono); padding-top:4px; } .q dd { margin:0; }
+  .pill.bad { color:var(--bad); border-color:var(--bad); }
+  .toc { display:flex; gap:9px; align-items:flex-start; padding:7px 6px; border-bottom:1px solid rgba(var(--a),.1); border-left:2px solid transparent; cursor:pointer; }
+  .toc:hover { background:rgba(var(--a),.06); } .toc.on { border-left-color:var(--accent); background:rgba(var(--a),.09); } .toc .t { min-width:0; flex:1; overflow-wrap:anywhere; } .toc .m { text-align:right; flex:none; }
+  form.newc { display:flex; gap:6px; margin-top:9px; } form.newc input { min-width:0; padding:5px 8px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; padding:8px 12px 0; } .chips button, .follow button { padding:3px 10px; font-size:11px; letter-spacing:.04em; }
+  .talkhint { padding:6px 12px; border-bottom:1px solid var(--line); }
+  .follow { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-top:18px; padding-top:12px; border-top:2px dashed rgba(var(--ck1),.35); font-size:12.5px; }
+  .follow button { color:var(--chalk); border-color:rgba(var(--ck1),.5); background:rgba(var(--ck1),.08); }
+  #askSel { position:fixed; z-index:20; padding:4px 11px; font-size:11.5px; letter-spacing:.02em; background:var(--solid); box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  #quoteBar { display:flex; gap:8px; align-items:flex-start; margin:8px 12px 0; padding:6px 10px; border-left:2px solid var(--accent); background:rgba(var(--a),.07); font-size:12.5px; }
+  #quoteBar[hidden] { display:none; }
+  #quoteBar span { flex:1; min-width:0; overflow-wrap:anywhere; max-height:4.8em; overflow:auto; } .msg .quoted { border-left:2px solid var(--dim); padding-left:8px; margin-bottom:4px; color:var(--text2); font-size:12.5px; }
+  /* 개념별 보기(F-42): 이 개념 / 전체 */
+  h2.bar2 { display:flex; align-items:center; gap:8px; } h2.bar2 .fill { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* 사이드 패널(F-43): 배우는 것이 아닌 것은 여기에. 일정 · 설정 · 기록 · 사용법 */
+  header .right button.on { color:var(--accent); border-color:var(--accent); }
+  #side { position:fixed; top:46px; right:0; bottom:0; width:min(470px, 100vw); z-index:8; display:flex; flex-direction:column; background:var(--solid); border-left:1px solid var(--accent); box-shadow:-14px 0 40px rgba(var(--a),.12); }
+  #side[hidden], #side [data-sp][hidden] { display:none; }
+  #side > .bar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); } #side .ways { margin:0; }
+  #side > .body { flex:1; padding:14px 16px 28px; }
+  #side h3 { font:600 11px var(--mono); letter-spacing:.1em; color:var(--accent); margin:20px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  #side h3 .dim { letter-spacing:0; font-family:inherit; font-weight:400; } #side [data-sp] > h3:first-child { margin-top:0; padding-top:0; border-top:none; }
+  #side .gauges { grid-template-columns:repeat(3, 1fr) !important; gap:12px !important; margin:0; } #side .gauge b { font-size:20px; } #side .gauge span { font-size:10.5px; letter-spacing:.04em; }
+  #setupChat { max-height:260px; overflow:auto; margin-top:10px; } #setupChat:empty { display:none; } .msg .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  #meRows div { display:grid; grid-template-columns:86px 1fr; gap:8px; padding:3px 0; border-bottom:1px solid rgba(var(--a),.1); } #meRows div span:first-child { color:var(--dim); }
+  .calhead { display:flex; gap:8px; align-items:center; margin-bottom:8px; } .calhead b { flex:1; text-align:center; font:600 13px var(--mono); letter-spacing:.08em; }
+  .cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; } .cal .dow { text-align:center; font:10.5px var(--mono); color:var(--dim); padding:2px 0; }
+  .cal button.d { min-height:44px; padding:4px 2px; display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--text); border-color:var(--line); background:transparent; font:12px var(--mono); letter-spacing:0; box-shadow:none; }
+  .cal .d.out { opacity:.35; } .cal .d.today { border-color:var(--accent); color:var(--accent); } .cal .d.sel { background:rgba(var(--a),.16); }
+  .dots { display:flex; gap:2px; height:6px; } .dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); } .dot.due { background:var(--warn); } .dot.cal { background:var(--code); } .dot.plan { background:var(--dim); }
+  #side .tl { grid-template-columns:44px max-content 1fr; } #side .tl .pill { justify-self:start; }
+  .callegend { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; } .callegend i { margin-right:5px; }
+  .help p { margin:7px 0; } .help ul { margin:6px 0; padding-left:18px; } .help li { margin:4px 0; } .help .sc { border-left:2px solid var(--accent); padding:7px 12px; margin:9px 0; background:rgba(var(--a),.05); } .help .sc > b:first-child { display:block; margin-bottom:2px; color:var(--accent); }
+  .srctools { display:flex; gap:6px; align-items:center; margin-bottom:6px; } .toc#roomFree { border-bottom:1px solid var(--line); margin-bottom:4px; }
+  .msg.typing .bubble { color:var(--dim); border-style:dashed; }
+  /* 반응형: 넓음 3열 → 중간 2열 → 좁음 1화면 + 아래 탭 */
+  #tabs { display:none; }
+  @media (max-width: 680px) {
+    html, body { overflow:hidden; }
+    #side { width:100vw; border-left:none; }
+    body:not([data-tab="learn"]) .panels, body:not([data-tab="home"]) .talkcol,
+    body:not([data-tab="board"]) .boardcol { display:none; }
+    .boardcol, .panels, .talkcol { flex:1; }
+    .tray .lbl, #replay { display:none; } .tray .mid2 { margin:0 auto; } .chalk { width:26px; } .btitle { font-size:18px; }
+    .cardrow { grid-template-columns:1fr; }
+    .talk .talkhint { display:none; } .talk h2 { padding:6px 10px; } .msg { max-width:96%; }
+    input[type=text], input[type=password], textarea, select { font-size:16px; }   /* 확대되지 않게 */
+    button { min-height:40px; } button.plain { min-height:32px; }
+    #tabs { display:grid; grid-template-columns:repeat(4, 1fr); position:fixed; left:0; right:0; bottom:0; height:calc(54px + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom);
+            background:var(--solid); border-top:1px solid var(--line); z-index:5; }
+    #tabs button { border:none; border-radius:0; background:transparent; color:var(--dim); font-size:12px; letter-spacing:.14em; min-height:54px; position:relative; }
+    #tabs button.on { color:var(--accent); box-shadow:inset 0 2px 0 var(--accent); text-shadow:0 0 10px rgba(var(--a),calc(.6 * var(--glow))); }
+    #tabs .badge { position:absolute; top:9px; margin-left:4px; min-width:17px; padding:0 4px; font-size:10px; line-height:17px; letter-spacing:0; color:var(--on-warn); background:var(--warn); border-radius:9px; }
+    #tabs .badge:empty { display:none; }
+    dialog { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; border:none; margin:0; }
+    #llmKeys > div, #webKeys > div { flex-wrap:wrap; } #llmKeys > div > span, #webKeys > div > span { width:100% !important; }
+  }
+  #scenes[hidden], #boardConcept[hidden] { display:none; }
+  #studyToggle { display:none; }
+  #me { width:min(620px, 94vw); }
+  #me .bar > span { font-size:16px; font-weight:600; color:var(--accent); }
+  #me label { font-size:14px; }
+  #meSave, #meLater { min-height:var(--control); }
+  #me .bar { padding:14px 16px; }
+  .q .row button, .bmeta button { min-height:var(--compact); }
+  @media(max-width:680px) { #me { width:100vw; } }
+  #history { margin:0 0 14px; border-bottom:1px solid var(--line); }
+  #history summary { cursor:pointer; font-size:13px; padding:6px 0; color:var(--chalk); }
+  #history .q { margin:8px 0; }
+  #boardBody .q dd { min-width:0; }
+  .toc:focus-visible, .src .name:focus-visible, .rec:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .start-study { margin:12px 0; padding:16px; background:var(--panel); border-left:3px solid var(--accent); }
+  .start-study strong { font-size:17px; }
+
+  #offline { position:fixed; bottom:64px; left:50%; transform:translateX(-50%); z-index:30; background:var(--solid); color:var(--warn); padding:10px 16px; border:1px solid var(--warn); width:max-content; max-width:95vw; }
+  #text, #setupText, #newName, #meStyle, .col, .q dd { min-width:0; }
+  .q textarea { font-size:16px; }
+  @media (max-width:680px) {
+    #me .bar { align-items:flex-start; } #meLater { flex:none; }
+  }
+  .btitle { max-width:100%; overflow-wrap:anywhere; }
+  .bmeta .pill { font-size:12px; letter-spacing:0; padding:3px 8px; }
+  #mistakes { margin:8px 0 12px; padding:6px 10px; border-left:3px solid var(--warn); background:rgba(var(--w),.07); }
+  #mistakes summary { cursor:pointer; font-weight:600; font-size:13px; }
+  #mistakes p { font-size:13.5px; }
+  #evidence { padding:14px 16px; border-bottom:1px solid var(--line); line-height:1.65; overflow-wrap:anywhere; }
+  #evidence b { color:var(--accent); }
+  #evidence blockquote { margin:8px 0; border-left:2px solid var(--accent); padding:6px 12px; background:rgba(var(--a),.06); }
+  #evidence p { margin:4px 0 12px; }
+  #evidence:empty { display:none; }
+  /* 공통 조작 요소와 상태. 같은 줄에는 같은 크기를 쓴다. */
+  :root { --step:4px; --gap:calc(2 * var(--step)); --pad:calc(4 * var(--step)); --bar:64px;
+    --control:40px; --compact:32px; --curve:8px; --ink:#211a00; --ui: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --panel:rgba(21,22,22,.96); --solid:#141516; --field:#0e1011; --line:rgba(219,216,187,.19);
+    --d:174,176,176; --grid:.025; --glow:.5; --soft:rgba(var(--a),.11); }
+  :root[data-theme="light"] { --ink:#fff; --line:rgba(21,44,86,.16); --panel:rgba(255,255,255,.96); --grid:.032; --glow:0; }
+  .symbols { width:0; height:0; position:absolute; pointer-events:none; }
+  .icon { width:16px; height:16px; flex:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; fill:none; }
+  [hidden], button[hidden] { display:none !important; }
+  button, button.plain { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:0;
+    min-height:var(--compact); padding:4px 12px; border:1px solid var(--line); border-radius:var(--curve);
+    font:550 13px/1.3 var(--ui); letter-spacing:0; color:var(--text); background:transparent;
+    cursor:pointer; word-break:keep-all; overflow-wrap:anywhere; transition:background .15s, border-color .15s; }
+  button:disabled { opacity:.52; cursor:default; }
+  button:not(:disabled):hover { background:var(--soft); border-color:rgba(var(--a),.55); box-shadow:none; }
+  button.primary, #todayGo, #askSel { color:var(--ink); background:var(--accent); border-color:transparent; font-weight:700; }
+  button.primary:not(:disabled):hover, #todayGo:hover, #askSel:hover { background:var(--accent); filter:brightness(1.08); }
+  button.no, button.destructive { color:var(--bad); }
+  button.destructive { border-color:transparent; padding-inline:0; margin:4px 0; }
+  button.no:hover, button.destructive:hover { background:rgba(var(--b),.1); border-color:currentColor; }
+  button.square, #quoteDrop, #calPrev, #calNext { width:var(--compact); height:var(--compact); padding:0; flex:none; }
+  input[type=text], input[type=password], select, textarea { min-width:0; min-height:var(--control); border-radius:var(--curve); }
+  input[type=checkbox] { accent-color:var(--accent); }
+  button:focus-visible, [role=button]:focus-visible, .drop:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .action-pair, .source-actions, .input-action, .connection-actions { display:grid; gap:var(--gap); grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+  .input-action { grid-template-columns:minmax(0,1fr) auto; }
+  .input-action button { min-width:80px; min-height:var(--control); }
+  .action-pair button, .source-actions button, .connection-actions button, #srcAdd { min-height:var(--control); }
+  #setupDock, form.newc, form.say { display:grid; gap:var(--gap); }
+  .segments { display:grid; gap:2px; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; padding:3px;
+    border-radius:10px; background:var(--field); border:1px solid var(--line); }
+  .segments button, .segments button.plain { padding:4px 8px; white-space:nowrap; border:1px solid transparent; background:transparent; color:var(--dim); border-radius:6px; }
+  .segments button.on { background:var(--soft); color:var(--accent); border-color:rgba(var(--a),.34); font-weight:700; }
+  .ways { margin-bottom:12px; }
+  .scope { flex:none; min-width:140px; }
+  .quick { display:grid; gap:var(--gap); grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .quick:empty { display:none; }
+  .quick button { padding-inline:4px; white-space:nowrap; font-size:12.5px; }
+  .quick .practice-link { background:var(--soft); color:var(--accent); border-color:rgba(var(--a),.32); }
+  /* 한 줄의 탐색 메뉴와 상태 */
+  header { display:flex; align-items:center; border-bottom:1px solid var(--line); height:var(--bar); padding:0 var(--pad); background:var(--solid); gap:var(--gap); }
+  header h1 { margin:0; color:var(--accent); font:700 16px/1.2 var(--ui); letter-spacing:.22em; text-shadow:none; }
+  .core, header .right { display:flex; align-items:center; gap:var(--gap); min-width:0; }
+  .core { flex:1; }
+  #orb { width:42px; height:42px; flex:none; }
+  #status { border-left:1px solid var(--line); padding-left:12px; margin-left:4px; letter-spacing:0; min-width:0;
+    color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px; }
+  #status.think { color:var(--accent); }
+  header .right { flex:none; gap:4px; }
+  header .right button { min-height:36px; padding:6px 12px; border-color:transparent; }
+  header .right button.on { color:var(--accent); background:var(--soft); border-color:transparent; }
+  #clock { font:12px var(--mono); font-variant-numeric:tabular-nums; margin-right:12px; color:var(--dim); font-size:12px; letter-spacing:.03em; }
+  #todayGo { margin-left:auto; }
+  main { display:grid; grid-template-columns:minmax(230px,3fr) minmax(300px,5fr) minmax(260px,4fr); height:calc(100dvh - var(--bar) - var(--today)); padding:var(--pad); gap:var(--pad); grid-template-rows:minmax(0,1fr); }
+  .col { grid-row:1; gap:var(--pad); }
+  .panels { grid-column:1; padding:0; }
+  .boardcol { grid-column:2; display:flex; }
+  .talkcol { grid-column:3; }
+  section, dialog { border-radius:12px; }
+  h2, h2.bar2 { display:flex; align-items:center; gap:var(--gap); min-height:52px; padding:8px var(--pad);
+    color:var(--text); font:650 15px/1.3 var(--ui); letter-spacing:0; text-transform:none; }
+  h2 > .icon { color:var(--accent); width:18px; height:18px; }
+  h2 .dim { font:12px var(--ui); margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .body { padding:12px var(--pad); }
+  .panels section .body { max-height:40dvh; }
+  .panels .srcs { flex:1 0 244px; }
+  .srcs .body { display:flex; flex-direction:column; padding:8px var(--pad) var(--pad); }
+  #srcList { overflow:auto; min-height:0; flex:1; scrollbar-width:thin; }
+  .source-actions { margin-top:8px; }
+  .source-actions button { padding:4px; }
+  .srctools { gap:4px; margin-bottom:4px; }
+  .srctools button { padding:4px 8px; border-color:transparent; color:var(--text2); }
+  .src { padding:0; align-items:center; min-height:var(--control); gap:4px; }
+  .src .name { flex:1; padding:8px 0; font-size:13px; }
+  .src .mark { width:var(--compact); height:var(--compact); padding:0; border:none; flex:none; color:var(--ink); }
+  .mark::before { content:""; width:16px; height:16px; border:1px solid var(--dim); border-radius:5px; }
+  .src.on .mark::before { content:"✓"; font-weight:800; background:var(--accent); border-color:var(--accent); }
+  .toc { align-items:center; gap:8px; padding:10px; border-radius:8px; border:none; }
+  .toc.on { box-shadow:inset 3px 0 var(--accent); }
+  .toc .t { font-weight:600; } .toc .small { font-weight:400; margin-top:2px; }
+  .pill { font:500 11px/1.65 var(--ui); letter-spacing:0; padding:1px 7px; border-radius:5px; }
+  .talk, .board, .srcs { container-type:inline-size; }
+  #chatClear { color:var(--dim); border-color:transparent; padding-inline:6px; }
+  .talkhint { padding:8px var(--pad); }
+  .msg .who { letter-spacing:0; font:12px/1.5 var(--ui); margin-bottom:4px; }
+  .msg .bubble { border-radius:2px 10px 10px 10px; padding:8px 12px; }
+  .msg.user .bubble { border-radius:10px 2px 10px 10px; }
+  #chips { padding:12px var(--pad) 0; border-top:1px solid var(--line); }
+  form.say { padding:12px var(--pad) var(--pad); border:none; }
+  /* 칠판 안에서만 분필색과 네 가지 자석을 쓴다. */
+  .board { border-width:8px; border-bottom:none; border-radius:12px; overflow:hidden; }
+  #boardScroll { --line:rgba(var(--ck1),.26); }
+  #boardWrap { padding:20px 24px 28px; }
+  .btop { align-items:center; gap:12px; margin-bottom:16px; padding-bottom:16px; }
+  .btitle { min-width:0; font:700 20px/1.4 var(--ui); }
+  .btitle small { font:500 12px/1.5 var(--ui); margin-bottom:3px; letter-spacing:0; }
+  #boardConcept { min-height:32px; }
+  .scenes { width:300px; background:var(--panel); }
+  .scenes button { gap:5px; padding:2px; color:var(--chalk2); }
+  .scenes button::before { width:9px; height:9px; }
+  .scenes button.on { background:rgba(var(--ck1),.16); color:var(--chalk); border-color:rgba(var(--ck1),.42); }
+  #boardBody { font:15px/1.8 var(--ui); }
+  #boardBody .follow { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+  .follow .quick button, #boardBody .bmeta button { color:var(--chalk); border-color:var(--line); background:rgba(var(--ck1),.06); }
+  .follow .quick button:hover, #boardBody .bmeta button:hover { background:rgba(var(--ck1),.14); }
+  #boardBody .bmeta button { margin-left:auto; }
+  #boardBody .bmeta { gap:8px; margin-bottom:12px; }
+  .bmeta .pill { margin-right:0; }
+  #mistakes, .q, .start-study, .note, .ask2 { border-radius:8px; }
+  #mistakes summary, #history summary { min-height:var(--compact); line-height:var(--compact); }
+  .start-study { padding:20px; }
+  .question-example { margin-top:16px; }
+  .question-example button { width:100%; text-align:left; justify-content:space-between; padding:12px; color:var(--accent); background:var(--soft); }
+  .question-example .small { margin-bottom:6px; }
+  .msg .who button { margin-left:8px; padding:0 6px; font-size:12px; border-color:transparent; color:var(--text2); }
+  .msg .who button .icon { width:14px; height:14px; }
+  .msg .who:has(button) { display:flex; align-items:center; flex-wrap:wrap; }
+  .start-study .action-pair { margin-top:16px; }
+  .q .row:has(.primary) { justify-content:flex-end; }
+  .tray { margin:0; padding:0 12px; height:52px; gap:8px; border-radius:0; }
+  .tray .mid2, #chalks { gap:4px; }
+  .tray .chalk, .tray .eraser { min-height:var(--control); width:40px; border:none; background:none; padding:0; }
+  .chalk::before { content:""; width:32px; height:11px; border-radius:3px; background:rgb(var(--ck)); box-shadow:inset 0 -2px 2px rgba(0,0,0,.22), 0 2px 3px rgba(0,0,0,.4); }
+  .chalk.on::before { transform:translateY(-5px) rotate(-8deg); }
+  .eraser::before { content:""; width:36px; height:20px; border-radius:3px; background:linear-gradient(#d9903e 62%, #3a3a3e 62%); box-shadow:0 2px 3px rgba(0,0,0,.4); }
+  .tray button.nav { padding:4px 10px; font-size:12px; }
+  /* 선택 그룹과 상세 패널 */
+  #side { top:var(--bar); }
+  #sideTabs { flex:1; }
+  #side .bar, dialog .bar { padding:12px var(--pad); background:var(--solid); z-index:1; }
+  dialog .bar > button { flex:none; }
+  dialog .bar > span { font:600 15px/1.4 var(--ui); color:var(--text); overflow-wrap:anywhere; }
+  .card { border-radius:10px; padding:16px; }
+  .extraPractice summary { padding:10px 0; color:var(--accent); cursor:pointer; }
+  #pending .card .ask { font:650 18px/1.5 var(--ui); }
+  #pending .choices { display:flex; gap:var(--gap); margin-top:12px; justify-content:flex-end; }
+  #pending button { min-height:var(--control); min-width:84px; }
+  #side h3 { font:650 14px/1.5 var(--ui); letter-spacing:0; }
+  #side h3.bar2 { align-items:center; gap:4px; flex-wrap:wrap; }
+  #side .scope { margin-left:auto; }
+  .calhead { display:grid; grid-template-columns:auto 1fr auto auto; gap:8px; }
+  .callegend { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .key-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; margin:12px 0; }
+  .key-row > label:first-child { grid-column:1 / -1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .key-row br { display:none; }
+  .key-row input[type=password]:last-child { grid-column:1 / -1; }
+  .connection-actions { margin-top:16px; }
+  #llmMsg { grid-column:1 / -1; }
+  #llmModels, #side .body, #pending { overflow-wrap:anywhere; }
+  .drop .icon { display:block; margin:0 auto 8px; width:28px; height:28px; }
+  #src .ways button { padding-inline:4px; }
+  @container (max-width:580px) {
+    .scenes { width:100%; }
+    #boardWrap { padding:16px; }
+  }
+  @container (max-width:400px) {
+    .quick { gap:4px; }
+    .quick button { font-size:12px; padding-inline:2px; }
+    .tray .lbl { display:none; }
+    #boardWrap { padding:12px; }
+    .bmeta button { width:100%; }
+    .source-actions button { gap:4px; font-size:12px; }
+  }
+  @container (max-width:350px) {
+    .quick { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .scenes button { font-size:12px; gap:3px; }
+    .scenes button::before { width:7px; height:7px; }
+    .tray #replay { display:none; }
+    .tray .mid2 { margin:auto; }
+    .action-pair { grid-template-columns:1fr; }
+  }
+  @media (max-width:1099px) and (min-width:681px) {
+    main { grid-template-columns:minmax(320px,1.5fr) minmax(280px,1fr); }
+    .col.panels, .col.boardcol { grid-column:1; }
+    .col.talkcol { grid-column:2; }
+    body:not(.library) .panels, body.library .boardcol { display:none; }
+    header .right #studyToggle { display:inline-flex; border-color:var(--line); }
+  }
+  @media (max-width:900px) {
+    #clock { display:none; }
+    header .right button { padding-inline:8px; }
+  }
+  /* 낮은 데스크톱 창에서는 목록만 스크롤하고 자료 추가와 질문 전송은 계속 보인다. */
+  @media (min-width:681px) and (max-height:584px) {
+    :root { --bar:52px; --pad:12px; }
+    body.has-todo { --today:40px; }
+    main { padding-block:8px; }
+    .col.panels { gap:8px; }
+    .panels .toc-sec { min-height:152px; }
+    .panels .srcs { flex-basis:184px; }
+    .panels .body, .srcs .body { padding-block:4px 8px; }
+    h2, h2.bar2 { min-height:40px; padding-block:4px; }
+    .talkhint { display:none; }
+    #chips { padding-top:8px; }
+    form.say { padding-block:8px; }
+    .btop { margin-bottom:8px; padding-bottom:8px; gap:4px 8px; }
+    #boardWrap { padding-block:8px 16px; }
+  }
+  @media (max-width:680px) {
+    :root { --bar:52px; --pad:12px; --control:44px; --compact:40px; }
+    #orb { width:32px; height:32px; }
+    #status { padding-left:8px; font-size:11px; }
+    header h1 { font-size:14px; }
+    header nav.right { display:none; }
+    main { display:flex; flex-direction:column; gap:8px; height:calc(100dvh - var(--bar) - var(--today) - 60px - env(safe-area-inset-bottom)); padding:8px; }
+    #tabs { height:calc(60px + env(safe-area-inset-bottom)); }
+    #tabs button { flex-direction:column; gap:3px; letter-spacing:0; border-radius:0; }
+    #tabs .icon { width:19px; height:19px; }
+    #tabs .badge { top:5px; right:12px; }
+    #side { bottom:calc(60px + env(safe-area-inset-bottom)); }
+    #side .bar { padding:8px; gap:6px; }
+    #side .segments button { padding-inline:3px; }
+    #side > .body { padding-inline:12px; }
+    .cal button.d { min-width:0; }
+    .panels section .body { max-height:none; }
+    .col.panels { gap:8px; }
+    #boardConcept { min-height:var(--compact); }
+    dialog, #ask, #me { border-radius:0; width:100vw; }
+    .board { border-width:6px; border-bottom:none; }
+    .talk h2 { min-height:48px; }
+    #today b { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .card, .msg, .write > *, .dg .st { animation:none; } }
+</style>
+</head>
+<body data-tab="home" data-board="on">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM7 3V7M17 3V7M3 10H21M8 15H10M14 15H16"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 5V10H8M3 10A9 9 0 1 1 5 18M12 7V12L16 14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7H7M11 7H21M3 17H13M17 17H21M11 7A2 2 0 1 1 7 7A2 2 0 1 1 11 7M17 17A2 2 0 1 1 13 17A2 2 0 1 1 17 17"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M9 9A3 3 0 1 1 13 12Q12 12.4 12 14M12 17H12.1"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 4H21V17H3ZM12 17V21M8 21H16M7 9H17M7 12H13"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4H19Q21 4 21 6V16Q21 18 19 18H10L4 21V18Q3 18 3 16V6Q3 4 5 4ZM8 9H16M8 13H13"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12H5.3M12 12H12.3M19 12H19.3"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 7Q3 5 5 5H10L13 8H19Q21 8 21 10V18Q21 20 19 20H5Q3 20 3 18ZM3 11H21"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><path d="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M3 12H21M12 3C6 8 6 16 12 21C18 16 18 8 12 3Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4V20M4 12H20"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12L20 4L16 20L11 14ZM11 14L20 4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5L8 12L15 19"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5L16 12L9 19"/></symbol>
+  <symbol id="i-proof" viewBox="0 0 24 24"><path d="M16 10A6 6 0 1 1 4 10A6 6 0 1 1 16 10M15 15L21 21M8 10L10 12L13 8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12L10 17L20 7"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M4 7H20M4 12H14M4 17H11M15 17L17 19L21 14"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5V11H10M4 11A8 8 0 1 1 6 18"/></symbol>
+</svg>
+<header>
+  <div class="core">
+    <canvas id="orb" aria-hidden="true"></canvas>
+    <h1>SENSAI</h1>
+    <span id="status" role="status">대기</span>
+  </div>
+  <nav class="right" aria-label="학습 도구">
+    <span id="clock"></span>
+    <button class="plain" id="studyToggle" aria-controls="studyPanels" aria-expanded="false">개념·자료</button>
+    <button class="plain" id="schedOpen" title="달력과 오늘의 수업"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>일정</button>
+    <button class="plain" id="logOpen" title="실행 기록"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>기록</button>
+    <button class="plain" id="llmOpen" title="학습 정보와 모델 설정"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>설정</button>
+    <button class="plain" id="helpOpen" title="사용법"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>사용법</button>
+  </nav>
+</header>
+<div id="today" hidden aria-label="오늘 할 일"><b>오늘 할 일</b><span id="todayWhat"></span><button id="todayGo" title="복습할 때가 된 개념의 복습 문제를 준비한다"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg>복습 시작</button></div>
+<div id="offline" role="alert" hidden>서버에 연결할 수 없습니다. 자동으로 다시 연결합니다.</div>
+<main>
+  <div class="col boardcol">
+    <section class="board" aria-label="칠판">
+      <div class="body" id="boardScroll"><div id="boardWrap">
+        <div class="btop"><div class="btitle"><span id="boardWhat"></span><select id="boardConcept" aria-label="칠판에 올릴 개념을 고른다" title="다른 개념을 칠판에 올린다"></select></div><span class="scenes segments" role="group" aria-label="칠판 보기" id="scenes"></span></div>
+        <div id="boardBody" class="md"></div><canvas id="ink" aria-hidden="true"></canvas>
+      </div></div>
+      <div class="tray">
+        <span class="lbl">분필</span>
+        <span class="mid2"><span id="chalks" style="display:flex; align-items:center"></span><button class="eraser" id="penClear" title="지우개: 이 장에 그은 것을 지운다" aria-label="지우개"></button></span>
+        <button class="nav" id="replay" title="이 장의 판서를 처음부터 다시 써 내려간다"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>다시 쓰기</button>
+      </div>
+    </section>
+  </div>
+  <div class="col panels" id="studyPanels">
+    <section class="toc-sec"><h2><svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>개념 <span class="dim">개념별 대화방</span></h2><div class="body">
+      <div class="toc" id="roomFree" title="개념이 없는 말과 새로 배울 것을 묻는 방" onclick="setRoom('')"><span class="t">자유 질문<div class="dim small">인사, 웹에서 찾기, 새로 배울 것</div></span></div>
+      <div id="concepts"></div>
+      <form class="newc input-action" id="newConcept"><input type="text" id="newName" aria-label="새 개념" placeholder="배우고 싶은 개념" autocomplete="off" maxlength="60"><button class="plain"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>배우기</button></form>
+    </div></section>
+    <section class="srcs"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>자료 <span class="dim" id="srcWhat"></span></h2><div class="body">
+      <div class="srctools"><span class="small" id="sources" style="flex:1"></span><button class="plain" id="srcAll" title="자료함의 자료를 모두 이 개념이 참조하게 한다">전체 선택</button><button class="plain" id="srcNone" title="이 개념의 근거를 모두 뺀다">전체 해제</button></div>
+      <div id="srcList"></div>
+      <div class="source-actions" role="group" aria-label="자료 추가"><button class="plain" id="srcWeb" title="이 개념에 대한 자료를 웹에서 찾아 고른다"><svg class="icon" aria-hidden="true"><use href="#i-web"/></svg>웹에서 추가</button><button class="plain" id="srcOpen" title="파일 첨부 · 붙여 넣기"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>직접 추가</button></div>
+    </div></section>
+  </div>
+  <div class="col talkcol">
+    <section class="talk">
+      <h2 class="bar2"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="fill" id="talkWhat"></span><button class="plain" id="chatClear" title="이 대화방의 대화를 비웁니다. 학습 기록은 유지됩니다."><svg class="icon" aria-hidden="true"><use href="#i-clear"/></svg>비우기</button></h2>
+      <div class="talkhint dim small">여기에서 질문하세요. 자세한 설명과 문제는 <b>칠판</b>에서 볼 수 있습니다.</div>
+      <div class="body" id="chat"></div>
+      <div id="quoteBar" hidden><span id="quoteText"></span><button class="plain" id="quoteDrop" aria-label="인용 빼기" title="인용을 뺀다"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div class="quick" role="group" aria-label="이어서 공부하기" id="chips"></div>
+      <form class="say input-action" id="say"><input type="text" id="text" aria-label="질문" maxlength="2000" placeholder="질문한다" autocomplete="off"><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
+    </section>
+  </div>
+</main>
+<dialog id="ask"><div class="bar"><span>승인 요청</span><button class="plain" id="askLater" title="상단의 승인 대기를 누르면 다시 열립니다">나중에</button></div><div class="body" id="pending"></div></dialog>
+<button id="askSel" hidden>이 부분 질문하기</button>
+<aside id="side" hidden aria-label="일정, 설정, 기록, 사용법">
+  <div class="bar"><span class="ways segments" role="group" aria-label="학습 도구 전환" id="sideTabs"><button class="plain" data-side="plan">일정</button><button class="plain" data-side="log">기록</button><button class="plain" data-side="set">설정</button><button class="plain" data-side="help">사용법</button></span><button class="plain square" aria-label="패널 닫기" id="sideClose"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="body">
+    <div data-sp="plan">
+      <h3>학습 달력 <span class="dim small">— 전부 기록에서 읽은 것이다</span></h3>
+      <div class="calhead"><button class="plain" id="calPrev" aria-label="이전 달"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button><b id="calMonth"></b><button class="plain" id="calNext" aria-label="다음 달"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button class="plain" id="calToday">오늘</button></div>
+      <div class="cal" id="calGrid"></div>
+      <div class="callegend small dim"><span><i class="dot"></i>배운 것·문제</span><span><i class="dot due"></i>복습 예정</span><span><i class="dot cal"></i>캘린더에 넣은 일정</span><span><i class="dot plan"></i>오늘의 수업</span></div>
+      <div class="small" id="calDayTitle" style="margin:12px 0 4px; color:var(--accent)"></div><div id="calDay"></div>
+      <h3 id="planTitle">오늘의 수업</h3><div class="md" id="plan"></div>
+      <h3>복습</h3><div class="small dim" style="margin-bottom:6px">복습일이 된 개념의 복습 문제를 준비한다. 이미 익힌 개념은 건너뛴다.</div><button class="plain" id="due">복습일이 된 개념 챙기기</button>
+      <h3>캘린더 파일 <span class="dim small">— 승인한 복습 일정만 들어간다</span></h3><div id="calendar" class="small"></div>
+      <details style="margin-top:16px"><summary class="small dim" style="cursor:pointer">전체 일정과 이력을 날짜순으로 보기</summary><div id="timeline" style="margin-top:8px"></div></details>
+    </div>
+    <div data-sp="set" hidden>
+      <h3>말로 바꾸기 <span class="dim small">— 적으면 아래의 값이 바뀐다. 키는 여기에 적지 않는다</span></h3>
+      <form id="setupDock" class="input-action"><input type="text" id="setupText" aria-label="바꿀 설정" placeholder="예: 스파르타로 바꿔 줘 · 하루 20분으로" autocomplete="off" maxlength="500"><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
+      <div class="chips" id="setupChips" style="padding:8px 0 0"></div>
+      <div id="setupChat"></div>
+      <div style="display:flex; justify-content:flex-end"><button class="plain" id="setupClear">이 기록 비우기</button></div>
+      <h3>나 <span class="dim small">— 선생님이 기억하는 나 (profile/memory.md)</span></h3>
+      <div id="meRows" class="small"></div>
+      <div style="margin-top:8px"><button class="plain" id="who">이름 · 목표 · 수준 고치기</button></div>
+      <h3>선생님의 성격 <span class="dim small">— 말투만 바뀐다. 판단과 결과물의 구성은 그대로다 (profile/soul.md)</span></h3>
+    <select id="soulMode" style="width:100%"></select>
+    <div class="small dim" id="soulText" style="margin:6px 0"></div>
+    <textarea id="soulNote" maxlength="300" placeholder="어떤 선생님이면 좋을지 직접 적는다 (예: 말은 짧게, 질문으로 되묻는 선생님)" hidden></textarea>
+    <div style="display:flex; gap:8px; align-items:center; margin:8px 0 0"><button class="primary" id="soulSave">성격 바꾸기</button><span class="small" id="soulMsg"></span></div>
+      <h3>화면</h3>
+      <div style="display:flex; gap:8px; align-items:center"><span class="small">테마</span><button class="plain" id="theme" title="누르면 다른 테마로 바꾼다"></button></div>
+      <h3>연결 <span class="dim small">— 모델, 키, 웹 검색. 키는 이 컴퓨터의 .env에만 저장되며 다시 표시되지 않습니다</span></h3>
+      <div class="small" style="margin-bottom:8px">지금: <span id="preset"></span></div>
+      <details id="conn"><summary class="small" style="cursor:pointer; color:var(--accent)">로컬·API 모델과 키 바꾸기</summary><div style="margin-top:10px">
+    <div class="small dim">사용할 모델 — 프리셋(역할별 모델 묶음)을 고른다. 키가 여러 개 있어도 고른 프리셋의 모델만 부른다</div>
+    <select id="llmPreset" style="width:100%; margin:4px 0 4px;"></select>
+    <div class="small dim" id="llmModels"></div>
+    <label style="display:block; margin:12px 0 4px"><input type="checkbox" id="llmCloud"> 클라우드 모델 허용 <span class="dim small">— 켜면 질문과 자료의 내용이 바깥의 API로 나가고 비용이 든다</span></label>
+    <div class="small dim" style="margin-top:10px">모델 API 키 <span class="dim">(빈 칸은 그대로 둔다)</span></div>
+    <div id="llmKeys"></div>
+    <div class="small" style="margin-top:16px; color:var(--accent)">웹 검색</div>
+    <label style="display:block; margin:8px 0 4px"><input type="checkbox" id="llmWeb"> 웹 검색 허용 <span class="dim small">— 켜면 "웹에서 자료 찾기"의 검색어가 Tavily로 나간다. 아래의 키가 있어야 한다</span></label>
+    <div class="small dim" style="margin-top:10px">검색 API 키 <span class="dim">(Tavily · 빈 칸은 그대로 둔다)</span></div>
+    <div id="webKeys"></div>
+    <div class="connection-actions">
+      <button class="primary" id="llmSave">저장</button><button class="plain" id="llmTest" title="현재 저장한 설정을 사용합니다">저장된 연결 확인</button><span class="small" role="status" id="llmMsg"></span>
+    </div>
+      </div></details>
+    </div>
+    <div data-sp="log" hidden>
+      <h3>지금까지 <span class="dim small">— 실행 기록 전체에서 센 값</span></h3>
+      <div class="gauges">
+        <div class="gauge" title="실행 기록의 '개입'"><b id="gAct">0</b><span>새로 준비함</span></div>
+        <div class="gauge" title="실행 기록의 '보류'"><b id="gHold">0</b><span>그대로 둠</span></div>
+        <div class="gauge code" title="모델을 부르지 않고 코드의 규칙이 끝낸 일"><b id="gCode">0</b><span>규칙으로 처리</span></div>
+        <div class="gauge"><b id="gCalls">0</b><span>모델 호출</span></div>
+        <div class="gauge"><b id="gConcepts">0</b><span>개념</span></div>
+        <div class="gauge"><b id="gSources">0</b><span>자료</span></div>
+      </div>
+      <h3 class="bar2" style="display:flex">실행 기록 <span class="dim small fill">— 누르면 입력·근거·도구 호출</span><span class="scope segments" role="group" aria-label="기록 범위" id="recScope"><button data-s="concept" title="고른 개념의 기록만 본다">이 개념</button><button data-s="all" title="모든 기록을 시간순으로 본다">전체</button></span></h3>
+      <div id="records"></div>
+    </div>
+    <div data-sp="help" class="help" hidden>
+      <h3>SensAI는 무엇인가요</h3>
+      <p><b>내 자료로, 내 수준에 맞춰, 내가 틀린 곳을 기억하고 가르치는 개인 선생님</b>입니다.</p>
+      <p>AI와 나눈 긴 대화에서 틀린 부분을 찾고, 배운 내용을 정리하고, 다음 질문을 이어 가기 어려울 때 개념 하나를 골라 보세요.</p>
+      <ul>
+        <li><b>틀린 부분을 다시 봅니다.</b> 칠판의 설명에서 오답 기록을 펼치면 이 개념에서 틀린 내용과 날짜가 보입니다.</li>
+        <li><b>배운 내용을 정리합니다.</b> 칠판에서 도식과 한 장 요약을 살펴보고 확인 문제를 풀어 보세요.</li>
+        <li><b>막힌 대목을 짚어 묻습니다.</b> 문장을 선택해 질문에 인용하면 해당 개념의 대화방에서 이어서 물을 수 있습니다.</li>
+      </ul>
+      <p class="dim small">기본은 이 컴퓨터에서 실행하는 로컬 모델입니다. 설정의 연결에서 API 모델도 선택할 수 있습니다. 클라우드 사용을 허용하고 필요한 키를 등록하면 질문과 자료가 외부 모델에 전달될 수 있습니다.</p>
+      <h3>화면 한눈에</h3>
+      <ul>
+        <li><b>개념과 자료</b>는 왼쪽에 있습니다. 좁은 창에서는 상단의 <b>개념·자료</b>, 휴대폰에서는 아래 <b>개념</b> 탭을 누르세요.</li>
+        <li><b>칠판</b>에서 설명, 도식, 요약, 문제를 오갈 수 있습니다.</li>
+        <li><b>대화</b>는 개념마다 방이 따로 있습니다. 처음 묻는 주제는 자유 질문에서 시작하세요.</li>
+        <li>일정, 기록, 설정, 사용법은 위쪽 메뉴나 휴대폰의 <b>더보기</b>에서 열 수 있습니다.</li>
+      </ul>
+      <h3>이렇게 써 보세요</h3>
+      <div class="sc"><b>1. 처음 시작하기</b>처음 열면 세 가지를 묻습니다: 뭐라고 부를지, 무엇을 배우려는지, 지금 수준. 이 답이 설명의 수준과 말투의 기준이 됩니다. 나중에 <b>설정</b>에서 고칩니다.</div>
+      <div class="sc"><b>2. 새 개념 배우기</b>개념 목록 아래에 이름을 적고 <b>배우기</b>를 누릅니다. 선생님이 개념 노트를 만들고 칠판에 설명, 도식, 한 장 요약, 확인 문제를 적습니다. 복습 일정을 캘린더에 넣을지는 승인 카드로 묻습니다.</div>
+      <div class="sc"><b>3. 이해가 안 될 때</b>대화에서 <b>더 쉽게</b>를 누르거나, 칠판에서 모르는 문장을 <b>끌어서 고르고 "이 부분 질문하기"</b>를 누릅니다. 문장을 선택하면 질문 입력창에 인용이 붙습니다. 질문을 적고 보내세요.</div>
+      <div class="sc"><b>4. 문제를 풀고 틀렸을 때</b>칠판의 <b>문제</b> 장에서 답을 내면 채점과 정답, 해설이 보입니다. 오답은 개념별로 기록합니다. 근거를 확인한 경우 그 오해를 다루는 추가 연습을 준비합니다. 채점이 잘못됐으면 <b>채점이 틀렸다</b>로 바로잡습니다. 바로잡으면 그 오해 기록도 정정됩니다.</div>
+      <div class="sc"><b>5. 내 자료로 배우기</b>자료 패널의 <b>직접 추가</b>로 파일(.md, .txt, .pdf)을 넣거나 <b>웹에서 추가</b>로 후보를 골라 넣습니다. 네모를 채운 자료가 그 개념의 근거입니다. 자료가 많으면 질문과 가까운 대목만 추려 읽습니다.</div>
+      <div class="sc"><b>6. 복습과 일정</b>복습할 때가 된 개념이 있으면 화면 위에 <b>오늘 할 일</b>이 뜹니다. <b>일정</b>의 달력에서 배운 날과 복습 예정일을 봅니다. 이미 익힌 개념은 복습 문제를 만들지 않습니다.</div>
+      <div class="sc"><b>7. 선생님과 설정 바꾸기</b><b>설정</b>의 "말로 바꾸기"에 적습니다: "스파르타로 바꿔 줘", "하루 20분으로", "수준을 입문으로". 바꾼 것은 되돌릴 수 있습니다.</div>
+      <div class="sc"><b>8. 왜 그렇게 했는지 확인하기</b>칠판의 <b>이 설명의 근거 보기</b>나 <b>기록</b>에서 무엇을 읽고 왜 그렇게 판단했는지를 봅니다. 기록에서 <b>이 기록의 결과물 취소</b>를 누르면 해당 기록의 결과물이 모두 취소되고 그때 추가한 캘린더 일정도 빠집니다.</div>
+      <h3>자주 묻는 것</h3>
+      <ul>
+        <li><b>답이 왜 바로 안 오나요?</b> 근거를 읽고, 판단을 확인하고, 설명과 문제를 만든 뒤 빠진 것이 없는지 검사합니다. 기다리는 동안 무엇을 하는지 대화에 보입니다.</li>
+        <li><b>내 자료는 어디로 가나요?</b> 기본은 이 컴퓨터 안입니다. 클라우드 모델과 웹 검색은 설정에서 켠 경우에만 바깥으로 나갑니다.</li>
+        <li><b>자료에 없는 것을 물으면요?</b> 자료 밖 지식으로 설명하고, 그렇게 했다고 칠판의 "읽은 자료"에 적습니다.</li>
+      </ul>
+    </div>
+  </div>
+</aside>
+<nav id="tabs" aria-label="화면 전환">
+  <button data-tab="home" aria-pressed="true" class="on"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>대화<span class="badge" id="tabBadge"></span></button>
+  <button data-tab="board" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg>칠판</button>
+  <button data-tab="learn" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>개념</button>
+  <button id="moreOpen"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>더보기</button>
+</nav>
+<dialog id="dlg"><div class="bar"><span id="dlgTitle" class="dim small"></span><button class="plain" onclick="dlg.close()">닫기</button></div><div id="evidence"></div><pre id="dlgText"></pre></dialog>
+<dialog id="src"><div class="bar"><span class="dim small">자료 추가</span><button class="plain" onclick="src.close()">닫기</button></div>
+  <div style="padding:14px 16px">
+    <div class="ways segments" role="group" aria-label="자료 추가 방법"><button class="plain on" data-way="file" id="srcTabFile">파일 첨부</button><button class="plain" data-way="web" id="srcTabWeb">웹에서 찾기</button><button class="plain" data-way="paste" id="srcTabPaste">붙여 넣기</button></div>
+    <div data-pane="file">
+      <div class="drop" id="srcDrop" role="button" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>파일을 끌어 놓거나 눌러서 선택하세요<div class="small">.md · .txt · .pdf (여러 개 가능). PDF는 글자만 뽑아 넣는다</div></div>
+      <input type="file" id="srcFiles" multiple accept=".md,.txt,.pdf,text/plain,text/markdown,application/pdf" hidden>
+      <div class="small" id="srcFileMsg" style="margin-top:10px"></div>
+    </div>
+    <div data-pane="web" hidden>
+      <form id="web" class="input-action"><input type="text" id="webQuery" placeholder="찾을 것을 적는다 (예: 배우려는 개념의 이름)" autocomplete="off"><button class="primary" id="webGo">찾기</button></form>
+      <div class="dim small" id="webWhy" style="margin-top:6px"></div>
+      <label class="small" id="webFor" hidden style="display:block; margin-top:8px"><input type="checkbox" id="webBasis" checked> 넣는 자료를 <b id="webForName"></b>의 근거로도 고른다</label>
+      <div class="small dim" id="webOld" style="margin-top:10px"></div>
+      <div id="webList" style="margin-top:6px"></div>
+      <div id="webActs" style="display:none; gap:8px; justify-content:flex-end; margin-top:10px"><button class="plain" id="webDrop">고르지 않은 것 버리기</button><button class="primary" id="webAdd">고른 자료 넣기</button></div>
+    </div>
+    <div data-pane="paste" hidden>
+      <input type="text" id="srcName" placeholder="파일 이름 (예: notes.md)" style="width:100%; margin-bottom:8px">
+      <textarea id="srcText" placeholder="직접 쓴 글이나 정리 노트를 붙여 넣는다" style="min-height:220px"></textarea>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px"><button class="primary" id="srcAdd">넣기</button></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="me"><div class="bar"><span class="dim small">나에게 맞는 첫 수업 준비하기</span><button class="plain" id="meLater">나중에</button></div>
+  <div style="padding:6px 16px 16px">
+    <p class="dim small">답은 이 컴퓨터에 저장됩니다. 나중에 설정에서 바꿀 수 있습니다.</p><label for="meName">1. 뭐라고 불러 드릴까요?</label>
+    <input type="text" id="meName" maxlength="20" autocomplete="off" placeholder="이름이나 별명">
+    <label for="meGoal">2. 무엇을, 어디까지 배우고 싶으세요?</label>
+    <textarea id="meGoal" maxlength="300" placeholder="예: 어떤 분야의 핵심 개념을 남에게 설명할 수 있을 만큼"></textarea>
+    <label for="meLevel">3. 지금은 어느 정도 알고, 어떤 설명이 편하세요?</label>
+    <div style="display:flex; gap:8px; flex-wrap:wrap"><select id="meLevel" style="flex:0 0 130px"></select><input type="text" id="meStyle" maxlength="100" autocomplete="off" placeholder="편한 설명 방식 (예: 예시 위주)" style="flex:1 1 200px"></div>
+    <div style="display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:16px"><span class="small" id="meMsg"></span><button class="primary" id="meSave">저장하고 시작하기</button></div>
+  </div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ACTION = {act:"새로 준비함", hold:"그대로 둠", wait:"승인 대기"};   // 실행 기록의 용어로는 개입 · 보류
+function md(text) {            // 제목, 목록, 굵은 글씨만 다루는 작은 변환기
+  const out = []; let list = false;
+  for (const raw of String(text ?? "").split("\n")) {
+    let line = esc(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    const item = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)$/), head = line.match(/^#{1,6}\s+(.*)$/);
+    if (item) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + item[1] + "</li>"); continue; }
+    if (list) { out.push("</ul>"); list = false; }
+    if (head) out.push("<h3>" + head[1] + "</h3>"); else if (line.trim()) out.push("<p>" + line + "</p>");
+  }
+  if (list) out.push("</ul>");
+  return out.join("");
+}
+async function post(path, body) {
+  try {
+    const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json(); if (j.error) alert(j.error); refresh(); return j;
+  } catch {
+    $("offline").hidden = false;
+    return {error:"연결 실패"};
+  }
+}
+async function show(title, path) {
+  const j = await (await fetch(path)).json();
+  $("evidence").innerHTML = j.reason ? `<b>이렇게 설명한 이유</b><p>${esc(j.reason)}</p>` +
+    j.evidence.map(v => `<b>원문에서 확인한 문장</b><blockquote>${esc(v.quote)}<div class="small dim">${esc(v.path)}</div></blockquote>`).join("") +
+    '<div class="small dim">아래에서 전체 실행 기록을 확인할 수 있습니다.</div>' : "";
+  $("dlgTitle").textContent = title; $("dlgText").textContent = j.text ?? j.error; $("dlg").showModal();
+  $("dlg").scrollTop = 0; $("dlgText").scrollTop = 0;
+}
+let lastChat = "", lastGlobal = null, lastSetup = "", lastState = null;
+// 대화방(F-43): 개념마다 대화방이 따로다. ""는 개념이 없는 말을 하는 '자유 질문' 방이다. 처음에는 칠판의 개념을 따른다
+let room = null;
+const view = { rec:localStorage.getItem("sensai-scope-rec") === "all" ? "all" : "concept" };
+function selectChoice(button, on) {
+  button.classList.toggle("on", on);
+  button.setAttribute("aria-pressed", String(on));
+}
+function setScope(kind, scope) { view[kind] = scope; localStorage.setItem("sensai-scope-" + kind, scope); refresh(); }
+function toggleLibrary(open) {
+  document.body.classList.toggle("library", open);
+  $("studyToggle").textContent = open ? "칠판으로" : "개념·자료";
+  $("studyToggle").setAttribute("aria-expanded", String(open));
+  if (!open) inkFit();
+}
+$("studyToggle").onclick = () => toggleLibrary(!document.body.classList.contains("library"));
+const drafts = new Map();
+function switchRoom(id) {
+  if (room === id) return;
+  if (room !== null) drafts.set(room, {value:$("text").value, quote:quoted});
+  room = id;
+  $("text").value = drafts.get(id)?.value || "";
+  renderQuote(drafts.get(id)?.quote || null);
+}
+function setRoom(id) { switchRoom(id); if (id) return openBoard(id); if (matchMedia("(max-width: 680px)").matches) setTab("home"); refresh(); }
+const drawn = {};
+function draw(id, html) { if (drawn[id] === html) return false; drawn[id] = html; $(id).innerHTML = html; return true; }   // 달라졌을 때만 다시 그린다
+let refreshSeq = 0, appliedSeq = 0;
+async function refresh() {
+  const seq = ++refreshSeq, requested = board.concept;
+  let s;
+  try {
+    const response = await fetch("/api/state?board=" + encodeURIComponent(requested));
+    if (!response.ok) throw new Error();
+    s = await response.json();
+  } catch { if (seq > appliedSeq) $("offline").hidden = false; return; }
+  if (seq < appliedSeq || requested !== board.concept) return;
+  appliedSeq = seq;
+  $("offline").hidden = true;
+  lastState = s;
+  $("preset").textContent = (s.cloud ? "클라우드 모델 허용" : "로컬 모델 사용 · 클라우드 꺼짐") + " · 프리셋 " + s.preset;
+  $("preset").style.color = s.cloud ? "var(--bad)" : "";
+  const last = s.chat[s.chat.length - 1];
+  const mode = s.busy ? "think" : (s.pending.length + s.candidates.length) ? "wait" : (last && last.action === "error") ? "error" : "idle";
+  orb.mode = mode;
+  $("status").className = mode;
+  $("status").tabIndex = mode === "wait" ? 0 : -1;
+  $("status").setAttribute("role", mode === "wait" ? "button" : "status");
+  $("status").textContent = mode === "think" ? `판단 중 · ${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` · 대기 ${s.queued}` : "")
+    : mode === "wait" ? `승인 대기 ${s.pending.length + s.candidates.length}건 · 눌러서 답하기` : mode === "error" ? "처리하지 못했어요" : "대기 중";
+  $("status").title = $("status").textContent;
+  document.body.classList.toggle("has-pending", s.pending.length + s.candidates.length > 0);
+  $("tabBadge").textContent = (s.pending.length + s.candidates.length) || "";
+  $("gAct").textContent = s.totals.act; $("gHold").textContent = s.totals.hold; $("gCode").textContent = s.totals.code; $("gCalls").textContent = s.totals.calls;
+  const titles = Object.fromEntries(s.concepts.map(c => [c.id, c.title])), cur = s.board ? s.board.concept.id : "";
+  if (room === null) switchRoom(cur);
+  if (room && !titles[room]) switchRoom("");
+  if (!board.concept && cur) board.concept = cur;
+  for (const kind of ["rec"]) document.querySelectorAll(`#${kind}Scope button`).forEach(b => { selectChoice(b, (cur ? view[kind] : "all") === b.dataset.s); b.disabled = !cur && b.dataset.s === "concept"; });
+  $("gConcepts").textContent = s.concepts.length;
+  $("gSources").textContent = s.sources.length;
+  draw("meRows", [["호칭", s.profile.honorific], ["수준", s.profile.level], ["설명 방식", s.profile.explanation_style], ["하루", (s.profile.daily_minutes ?? "?") + "분"], ["목표", s.profile.goal], ["선생님", s.persona.name]]
+    .map(([k, v]) => `<div><span>${k}</span><span>${esc(v ?? "없음")}</span></div>`).join(""));
+  $("planTitle").textContent = s.plan && s.plan.date !== s.today ? "최근 수업 계획" : "오늘의 수업";
+  draw("plan", s.plan ? `<div class="dim small">${esc(s.plan.date)}${s.plan.minutes ? ` · <b>총 ${s.plan.minutes}분</b>` : ""}</div>` + md(s.plan.body) : '<span class="dim">설정에서 하루 공부 시간이나 목표를 바꾸면 수업 계획을 준비합니다.</span>');
+  const nowId = s.board ? s.board.concept.id : "";
+  $("roomFree").classList.toggle("on", room === "");
+  draw("concepts", s.concepts.length ? s.concepts.map(c => `<div class="toc ${c.id === room ? "on" : ""}" title="이 개념의 칠판과 대화방을 연다" onclick="setRoom('${esc(c.id)}')">
+      <span class="t">${esc(c.title)}<div class="dim small">${esc(levelName(c.level) || "아직 설명 없음")} · 질문 ${c.questions}회${c.misconceptions ? ` · <span style="color:var(--warn)">오답 기록 ${c.misconceptions}건</span>` : ""}</div></span>
+      <span class="m"><span class="pill ${c.mastery === "익힘" ? "act" : ""}">${esc(c.mastery || "처음")}</span><div class="dim small">${c.next_review ? "복습 " + esc(c.next_review.slice(5)) : ""}</div></span></div>`).join("")
+    : '<span class="dim">공부한 개념은 여기에 남습니다.</span>');
+  // 오늘 할 일: 복습할 때가 된 개념이 있을 때만 한 줄로 보인다
+  const dueNow = s.concepts.filter(c => c.reviewable);
+  $("due").disabled = !dueNow.length;
+  $("due").textContent = dueNow.length ? "복습일이 된 개념 챙기기" : "지금 준비할 복습 문제가 없습니다";
+  $("today").hidden = !dueNow.length; document.body.classList.toggle("has-todo", dueNow.length > 0);
+  $("todayWhat").textContent = dueNow.length ? `복습할 때가 된 개념 ${dueNow.length}개 · ${dueNow.map(c => c.title).join(", ")}` : "";
+  calDraw(s);
+  // 대화와 칠판의 관계: 지금 무엇에 대해 말하는지, 그 자리에서 바로 할 수 있는 말
+  $("talkWhat").textContent = room ? titles[room] : "자유 질문";
+  $("text").placeholder = quoted ? "빈칸으로 보내면 쉽게 설명합니다" : room ? "이 개념에 대해 질문하세요" : "무엇을 배우고 싶나요?";
+  draw("chips", room && s.board && s.board.concept.id === room ? followHtml() : "");
+  // 자료: 칠판에 올린 개념이 어느 자료를 근거로 하는지(코드가 정한 목록)와, 지금의 설명이 실제로 읽은 것
+  const basis = new Set(s.board ? s.board.sources : []);
+  $("srcWhat").textContent = s.board ? s.board.concept.title : "";
+  $("sources").textContent = s.board ? `참조 ${basis.size} / ${s.sources.length}` : `자료함 ${s.sources.length}건`;
+  $("srcAll").hidden = $("srcNone").hidden = !s.board || !s.sources.length;
+  $("srcAll").disabled = s.sources.every(f => basis.has(f.path));
+  $("srcNone").disabled = !basis.size;
+  $("srcWeb").title = s.board ? "이 개념에 대한 자료를 웹에서 찾아 고릅니다" : "웹에서 자료를 검색합니다";
+  draw("srcList", s.sources.length ? s.sources.slice().sort((x, y) => basis.has(y.path) - basis.has(x.path)).map(f => `<div class="src ${basis.has(f.path) ? "on" : ""}" title="눌러서 원문을 본다" onclick="show('${esc(f.path)}','/api/file?path=${encodeURIComponent(f.path)}')">
+      <button class="mark" aria-label="${esc(f.name)} 참조" ${s.board ? "" : "disabled"} aria-pressed="${basis.has(f.path)}" title="${basis.has(f.path) ? "근거에서 뺀다" : "이 개념의 근거로 넣는다"}" onclick="event.stopPropagation(); toggleBasis('${esc(f.path)}')"></button><span class="name">${esc(f.name)}</span><span class="dim small">${f.chars.toLocaleString()}자</span></div>`).join("")
+    : '<span class="dim">수업에 쓸 노트나 PDF를 추가하세요.</span>');
+  boardDraw(s);
+  for (const el of document.querySelectorAll(".toc, .src .name, .rec")) {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+  }
+  const gKey = last ? (last.id ?? last.at) + "|" + last.text.length : "";
+  if (gKey !== lastGlobal) { const first = lastGlobal === null; lastGlobal = gKey;
+    // 다른 방에서 공부하거나 입력하는 동안 늦게 도착한 답으로 화면을 바꾸지 않는다.
+    if (!first && last?.board && !room && !$("text").value && !quoted && last.asked_in === "free")
+      return openBoard(last.board);
+  }
+  const scoped = room, lines = room ? s.chat.filter(m => m.concept === room || m.asked_in === room) : s.chat.filter(m => !m.concept || m.asked_in === "free"), mine = lines[lines.length - 1];
+  const chatKey = (room || "*") + "|" + lines.length + "|" + (mine ? (mine.id ?? mine.at) + "|" + mine.text.length + "|" + (mine.concept ?? "") : "");
+  if (chatKey !== lastChat) {
+    lastChat = chatKey;
+    $("chatClear").hidden = !lines.length;
+    const trace = m => m.event ? `<button type="button" title="${esc(m.event)}" data-event="${esc(m.event)}"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>실행 기록</button>` : "";
+    const where = m => (m.concept ?? "") !== room ? ` · → ${esc(titles[m.concept] ?? "새 개념")} 방` : "";
+    $("chat").innerHTML = lines.map(m => `<div class="msg ${m.role} ${esc(m.action ?? "")}"><div class="who">${m.role === "user" ? "나" : "SensAI" + trace(m)}${where(m)}</div><div class="bubble md">${m.quote ? `<div class="quoted">칠판에서: “${esc(m.quote)}”</div>` : ""}${md(m.text)}${m.board ? `<div style="margin-top:6px"><button class="plain" onclick="openBoard('${esc(m.board)}')">칠판에서 보기 ▸</button></div>` : ""}</div></div>`).join("")
+      || `<div class="dim">${esc(s.profile.honorific ? s.profile.honorific + ", " : "")}${scoped
+          ? "이 방에서 물어보면 ‘" + esc(titles[room]) + "’에 질문이 남습니다."
+          : "새 주제는 여기서 물어보세요. 복습할 때는 개념 목록에서 지난 수업을 고르세요."}</div>
+        <div class="question-example"><div class="small dim">예시를 누르면 입력창에서 수정할 수 있어요.</div>
+          <button type="button" data-example>${scoped ? "이 개념을 일상 속 예로 설명해 줘." : "함수 호출이 뭔지 쉬운 예로 설명해 줘."}<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>`;
+    $("chat").insertAdjacentHTML("beforeend", '<div class="msg typing" id="typing" hidden><div class="who">SensAI</div><div class="bubble"></div></div>');
+    $("chat").scrollTop = $("chat").scrollHeight;
+  }
+  setupDraw(s);
+  const typing = $("typing");      // 기다리는 동안 무엇을 하고 있는지 대화에 보인다(실제 상태와 걸린 시간)
+  const example = $("chat").querySelector(".question-example");
+  if (example) example.hidden = !!s.busy || !!quoted;
+  if (typing) { const was = typing.hidden; typing.hidden = !s.busy || s.busy.channel === "setup";
+    if (s.busy) typing.querySelector(".bubble").textContent = `준비하는 중이에요… ${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` (뒤에 ${s.queued}건)` : "");
+    if (was && s.busy) $("chat").scrollTop = $("chat").scrollHeight; }
+  const waiting = s.pending.length + s.candidates.length;
+  $("webQuery").disabled = $("webGo").disabled = !s.web.ok; $("webWhy").textContent = s.web.ok ? "찾은 것은 후보일 뿐이다. 고른 것만 자료함에 들어간다." : s.web.why + " (설정 → 연결)";
+  webDraw(s);
+  if (!s.memory && !meAsked) { meAsked = true; meOpen(); }
+  const cands = s.candidates.map(c => `<div class="card"><div class="ask"><span class="pill">자료함</span>웹 자료 후보 — 자료함에 넣을까요?</div>
+      <div><b>${esc(c.title)}</b></div><div class="small"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.url)}</a></div>
+      <div class="small dim" style="margin-top:4px">${esc(c.snippet)}</div>
+      <div class="small dim">검색어 "${esc(c.query)}" · 본문 ${c.chars.toLocaleString()}자${c.cut ? " (앞부분만)" : ""}</div>
+      <div style="margin-top:8px; display:flex; gap:8px"><button onclick="post('/api/candidate',{id:'${esc(c.id)}',accept:true})">자료함에 넣기</button><button class="no" onclick="post('/api/candidate',{id:'${esc(c.id)}',accept:false})">버리기</button></div></div>`).join("");
+  draw("pending", waiting ? cands + s.pending.map(p => `<div class="card">${p.concept ? `<div><span class="pill act" title="이 승인이 걸린 개념">${esc(titles[p.concept] ?? p.concept)}</span></div>` : ""}${p.requests.map(askHtml).join("")}
+      <div class="small dim">${esc(p.event)} · 이 수업을 준비하게 된 판단: ${esc(p.reason)}</div>
+      <div class="choices"><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'reject'})">거절</button><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'approve'})">승인</button></div></div>`).join("")
+    : "");
+  askShow(s);
+  const recOf = room || cur, recScoped = view.rec === "concept" && recOf, recs = recScoped ? s.records.filter(r => r.concept === recOf) : s.records;
+  draw("records", recs.slice().reverse().map(r => `<div class="rec" onclick="show('${esc(r.event)}','/api/record?n=${r.n}')">
+      ${!recScoped && r.concept ? `<div class="dim small">${esc(titles[r.concept] ?? r.concept)}</div>` : ""}<span class="pill ${r.action}">${ACTION[r.action]}</span><span class="pill ${r.by === "model" ? "" : "code"}">${r.by === "model" ? "모델이 판단" : "규칙으로 처리 · " + esc(r.by.split(":")[1])}</span>
+      <span class="dim small">${esc(r.type)} · ${r.seconds}초 · 모델 ${r.calls}회</span>
+      <div class="small">${esc(r.reason)}</div>
+      ${r.outputs.map(o => `<div class="small"><a href="#" style="color:var(--accent)" onclick="event.stopPropagation(); show('${esc(o)}','/api/file?path=${encodeURIComponent(o)}'); return false">${esc(o.split("/").slice(-2).join("/"))}</a></div>`).join("")}
+      ${r.outputs.length ? `<button class="plain destructive" onclick="event.stopPropagation(); if (confirm('이 기록의 결과물을 모두 취소할까요? 파일은 취소됨으로 표시되고, 이때 추가한 캘린더 일정도 삭제됩니다.')) post('/api/cancel',{event:'${esc(r.event)}'})">이 기록의 결과물 취소</button><div class="small dim">이때 캘린더에 추가한 일정이 있으면 함께 취소됩니다.</div>` : ""}
+    </div>`).join("") || `<span class="dim">${recScoped ? `이 개념의 기록이 아직 없다. 프로필·자료·웹 검색처럼 개념이 없는 기록은 '전체'에 있다(최근 ${s.records.length}건).` : "아직 없다."}</span>`);
+  draw("calendar", s.calendar.length ? s.calendar.map(c => `${esc(c.date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3"))} · ${esc(c.title)}`).join("<br>") : '<span class="dim">승인한 복습 일정이 없습니다.</span>');
+}
+// 설정 도우미(F-42): 말로 설정을 바꾼다. 코드가 알아듣고 프로필 변경·취소 이벤트로 보낸다
+function setupDraw(s) {
+  const lines = s.setup.chat, busy = s.busy && s.busy.channel === "setup", mine = lines[lines.length - 1];
+  const key = lines.length + "|" + (mine ? mine.id + "|" + mine.text.length : "") + "|" + lines.filter(m => m.undone || m.cancel_done).length + "|" + (busy ? s.busy.seconds : "");
+  draw("setupChips", s.setup.examples.map(t => `<button class="plain" onclick="setupSay('${esc(t)}')">${esc(t)}</button>`).join(""));
+  if (key === lastSetup) return; lastSetup = key;
+  const acts = m => [m.undo && !m.undone ? `<button class="plain" onclick="post('/api/setup/undo',{id:'${esc(m.id)}'})">되돌리기</button>` : "", m.undone ? `<span class="dim small">되돌렸다</span>` : "",
+      m.cancel && !m.cancel_done ? `<button class="no" onclick="post('/api/cancel',{event:'${esc(m.cancel)}',channel:'setup'})">취소하기</button>` : "", m.cancel_done ? `<span class="dim small">취소를 보냈다</span>` : "",
+      m.open === "llm" ? `<button class="plain" onclick="$('conn').open = true; $('conn').scrollIntoView({block:'start'})">모델과 키 열기</button>` : ""].join("");
+  $("setupChat").innerHTML = lines.map(m => `<div class="msg ${m.role} ${esc(m.action ?? "")}"><div class="who">${m.role === "user" ? "나" : "설정 도우미" + (m.event ? " · " + esc(m.event) : "")}</div><div class="bubble md">${md(m.text)}${acts(m) ? `<div class="acts">${acts(m)}</div>` : ""}</div></div>`).join("")
+    + (busy ? `<div class="msg typing"><div class="who">설정 도우미</div><div class="bubble">반영하는 중이에요… ${esc(s.busy.label)} · ${s.busy.seconds}초</div></div>` : "");
+  $("setupChat").scrollTop = $("setupChat").scrollHeight;
+}
+// 승인 팝업(F-43): 답을 기다리는 것이 새로 생기면 창으로 묻는다. '나중에'로 닫은 것은 다시 띄우지 않고, 코어 아래의 '승인 대기'로 연다
+let askSeen = new Set(JSON.parse(localStorage.getItem("sensai-ask-later") || "[]"));
+const askIds = s => [...s.pending.map(p => p.event), ...s.candidates.map(c => c.id)];
+function askShow(s) {
+  const ids = askIds(s);
+  if (!ids.length) { if ($("ask").open) $("ask").close(); return; }
+  if (!$("ask").open && ids.some(id => !askSeen.has(id)) && !document.querySelector("dialog[open]")) $("ask").showModal();
+}
+function askLater() { askSeen = new Set(askIds(lastState)); localStorage.setItem("sensai-ask-later", JSON.stringify([...askSeen])); if ($("ask").open) $("ask").close(); }
+function setupSay(text) { post("/api/setup", {text}); }
+// 사이드 패널(F-43): 일정 · 설정 · 기록 · 사용법
+document.addEventListener("keydown", e => {
+  if (!e.target.matches(".segments button") || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  const buttons = [...e.target.parentElement.querySelectorAll("button:enabled")];
+  const offset = e.key === "ArrowLeft" ? -1 : 1;
+  const i = e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1 :
+    (buttons.indexOf(e.target) + offset + buttons.length) % buttons.length;
+  e.preventDefault();
+  buttons[i].focus();
+  buttons[i].click();
+});
+const SIDE = {plan:"schedOpen", set:"llmOpen", log:"logOpen", help:"helpOpen"};
+function sideOpen(tab) {
+  const same = !$("side").hidden && $("side").dataset.tab === tab;
+  $("side").hidden = same; $("side").dataset.tab = same ? "" : tab;
+  document.querySelectorAll("#side [data-sp]").forEach(d => d.hidden = d.dataset.sp !== tab);
+  document.querySelectorAll("#sideTabs button").forEach(b => selectChoice(b, !same && b.dataset.side === tab));
+  Object.entries(SIDE).forEach(([k, id]) => {
+    $(id).classList.toggle("on", !same && k === tab);
+    $(id).setAttribute("aria-expanded", String(!same && k === tab));
+  });
+  $("moreOpen").classList.toggle("on", !same);
+  $("moreOpen").setAttribute("aria-expanded", String(!same));
+  document.querySelectorAll("#tabs [data-tab]").forEach(b => selectChoice(b, same && b.dataset.tab === document.body.dataset.tab));
+  if (!same) {
+    document.querySelector("#side > .body").scrollTop = 0;
+    document.querySelector("#sideTabs .on").focus({preventScroll:true});
+    if (tab === "set") setLoad();
+  } else {
+    ($(SIDE[tab]).offsetWidth ? $(SIDE[tab]) : $("moreOpen")).focus({preventScroll:true});
+  }
+}
+async function setLoad() {            // 설정 탭을 열 때 지금 값을 채운다
+  $("llmMsg").textContent = ""; $("soulMsg").textContent = "";
+  const p = lastState.persona; $("soulMode").innerHTML = [...Object.keys(p.presets), p.custom].map(n => `<option ${n === p.name ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("soulNote").value = p.name === p.custom ? p.text : ""; soulDraw(); llmDraw(await (await fetch("/api/llm")).json());
+}
+// 학습 달력: 배운 날, 복습 예정, 캘린더에 넣은 일정을 한 달에 놓는다. 전부 /api/state의 schedule에서 온다
+const cal = { y:0, m:0, day:"" };
+const DOT = k => k.startsWith("캘린더") ? "cal" : k === "복습 예정" ? "due" : k === "오늘의 수업" ? "plan" : "";
+function calDraw(s) {
+  if (!cal.y) { const [y, m] = s.today.split("-").map(Number); cal.y = y; cal.m = m; cal.day = s.today; }
+  const pad = n => String(n).padStart(2, "0"), by = {};
+  s.schedule.forEach(r => { if (r.date) (by[r.date] ??= []).push(r); });
+  const first = new Date(cal.y, cal.m - 1, 1), start = new Date(cal.y, cal.m - 1, 1 - first.getDay()), cells = [];
+  for (let i = 0; i < 42; i++) { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== cal.m - 1) break;
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, kinds = [...new Set((by[iso] ?? []).map(r => DOT(r.kind)))];
+    cells.push(`<button class="d ${d.getMonth() !== cal.m - 1 ? "out" : ""} ${iso === s.today ? "today" : ""} ${iso === cal.day ? "sel" : ""}" onclick="cal.day='${iso}'; calDraw(lastState)" aria-label="${iso}${by[iso] ? " · 기록 " + by[iso].length + "건" : ""}">${d.getDate()}<span class="dots">${kinds.map(k => `<i class="dot ${k}"></i>`).join("")}</span></button>`); }
+  $("calMonth").textContent = `${cal.y}년 ${cal.m}월`;
+  draw("calGrid", ["일", "월", "화", "수", "목", "금", "토"].map(d => `<span class="dow">${d}</span>`).join("") + cells.join(""));
+  $("calDayTitle").textContent = cal.day + (cal.day === s.today ? " · 오늘" : "");
+  draw("calDay", (by[cal.day] ?? []).map(r => `<div class="tl"><span class="dim">${esc(r.date.slice(5))}</span><span class="pill ${DOT(r.kind) === "cal" ? "code" : DOT(r.kind) === "due" ? "wait" : DOT(r.kind) === "plan" ? "" : "act"}">${esc(r.kind)}</span>
+      <span>${r.path ? `<a onclick="show('${esc(r.path)}','/api/file?path=${encodeURIComponent(r.path)}')">${esc(r.title || r.path.split("/").pop())}</a>` : esc(r.title)}</span></div>`).join("") || '<span class="dim small">이 날에는 기록이 없다.</span>');
+}
+function calMove(n) { cal.m += n; if (cal.m < 1) { cal.m = 12; cal.y--; } if (cal.m > 12) { cal.m = 1; cal.y++; } calDraw(lastState); }
+function showRecord(event) {          // 칠판의 설명을 만든 실행 기록을 연다
+  show("이 설명의 근거 · " + event, "/api/record?event=" + encodeURIComponent(event));
+}
+function followHtml() {          // 칠판의 설명에 이어서 할 수 있는 말. 누르면 대화로 보내고, 답은 칠판에 새로 적힌다
+  return `<button class="plain" onclick="sayNow('더 쉽게 설명해 줘')">더 쉽게</button><button class="plain" onclick="sayNow('더 깊게 설명해 줘')">더 깊게</button>` +
+    `<button class="plain" onclick="sayNow(board.data.concept.title + '의 예를 하나 더 들어서 설명해 줘')">예를 하나 더</button><button class="plain practice-link" onclick="openBoard(); setScene(3)">문제 풀기</button>`;
+}
+function sayNow(text) { switchRoom(board.data.concept.id); post("/api/chat", {text, concept:room}); if (matchMedia("(max-width: 680px)").matches) setTab("home"); }
+function askHtml(r) {            // 승인 카드가 묻는 것. 답은 이 일에만 걸리고, 설명과 문제는 답과 상관없이 만들어진다
+  if (r.name === "update_calendar") return `<div class="ask">복습 일정을 캘린더에 넣을까요?</div><div class="what"><b>${esc(r.args.date)}</b> · ${esc(r.args.title)}</div>
+    <div class="small dim">거절해도 설명과 문제는 계속 준비합니다. 캘린더에 이 일정만 추가하지 않습니다.</div><details class="small dim"><summary>요청 상세</summary>${esc(r.name)} ${esc(JSON.stringify(r.args))}</details>`;
+  return `<div class="ask">이 일을 해도 될까요?</div><div class="small">${esc(r.name)} ${esc(JSON.stringify(r.args))}</div>`;
+}
+// 자료 넣기 창의 '웹에서 찾기': 후보를 골라 한 번에 넣는다. 고르지 않은 것은 후보로 남는다
+const picked = new Set();
+function webDraw(s) {
+  const ids = new Set(s.candidates.map(c => c.id)); [...picked].forEach(id => ids.has(id) || picked.delete(id));
+  const searching = s.busy && s.busy.label.startsWith("웹 검색");
+  $("webActs").style.display = s.candidates.length ? "flex" : "none";
+  $("webOld").textContent = s.candidates.length ? `아직 넣지도 버리지도 않은 후보 ${s.candidates.length}건이다. 전에 찾아 둔 것도 고르기 전까지 여기에 남는다.` : "";
+  draw("webList", s.candidates.map(c => `<label class="pick"><input type="checkbox" data-cand="${esc(c.id)}" ${picked.has(c.id) ? "checked" : ""} onchange="this.checked ? picked.add('${esc(c.id)}') : picked.delete('${esc(c.id)}')">
+      <span><b>${esc(c.title)}</b><br><a class="small" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.url)}</a>
+      <br><span class="small dim">${esc(c.snippet)}</span><br><span class="small dim">검색어 "${esc(c.query)}" · 본문 ${c.chars.toLocaleString()}자${c.cut ? " (앞부분만)" : ""}</span></span></label>`).join("")
+    || `<span class="dim small">${searching ? "찾는 중…" : "아직 후보가 없다."}</span>`);
+}
+async function decideMany(ids, accept) { const concept = accept && webFor && $("webBasis").checked ? webFor : ""; for (const id of ids) await post("/api/candidate", {id, accept, concept}); }
+// 처음의 세 질문(F-39): memory.md가 없으면 먼저 묻는다
+let meAsked = false;
+function meOpen() {
+  const p = lastState.profile, known = lastState.memory;
+  $("meSave").textContent = known ? "변경사항 저장" : "저장하고 시작하기";
+  $("me").querySelector(".bar span").textContent = known ? "내 학습 정보 수정" : "나에게 맞는 첫 수업 준비하기";
+  $("meLevel").innerHTML = lastState.levels.map(l => `<option value="${esc(l)}" ${l === p.level ? "selected" : ""}>${esc(levelName(l))}</option>`).join("");
+  $("meName").value = known ? String(p.honorific ?? "").replace(/\s*님$/, "") : ""; $("meGoal").value = known ? p.goal ?? "" : "";
+  $("meStyle").value = known ? p.explanation_style ?? "" : ""; $("meMsg").textContent = ""; $("me").showModal(); $("meName").focus();
+}
+// 칠판: 한 개념의 설명 → 도식 → 한 장 요약 → 문제. 내용은 전부 /api/state의 board에서 온다
+const SCENES = ["설명", "도식", "요약", "문제"];
+const board = { concept:"", scene:0, data:null, key:"", ink:{}, sent:{}, drafts:new Map(), chalk:0 };
+function wrapText(text, width) {            // 도식의 항목을 폭에 맞게 여러 줄로 나눈다
+  const cw = ch => ch.charCodeAt(0) > 255 ? 14 : 8, total = [...text].reduce((n, ch) => n + cw(ch), 0);
+  width = total / Math.ceil(total / width) + 8;      // 마지막 줄에 한두 글자만 남지 않게 고르게 나눈다
+  const lines = []; let line = "", w = 0;
+  for (const ch of text) {
+    if (w + cw(ch) > width && line) { lines.push(line.trim()); line = ""; w = 0; }
+    line += ch; w += cw(ch); }
+  if (line.trim()) lines.push(line.trim());
+  return lines;
+}
+function diagram(edges) {                   // 화살표 목록을 층으로 놓고 그린다. 그림은 코드가 그린다
+  const layer = {}, order = [];
+  const place = (n, l) => { if (!(n in layer)) { layer[n] = l; order.push(n); } };
+  edges.forEach(([u, v]) => { place(u, v in layer ? Math.max(layer[v] - 1, 0) : 0); place(v, layer[u] + 1); });
+  const rows = []; order.forEach(n => (rows[layer[n]] ??= []).push(n));
+  const packed = rows.filter(Boolean), W = 640, most = Math.max(...packed.map(r => r.length));
+  const nw = Math.min(220, W / most - 56), box = {}; let y = 14;
+  packed.forEach((row, r) => {
+    const texts = row.map(n => wrapText(n, nw - 20)), h = Math.max(...texts.map(t => t.length)) * 20 + 20;
+    row.forEach((n, i) => box[n] = { x:(i + .5) * W / row.length, y:y + h / 2, h, r, lines:texts[i] });
+    y += h + 50;
+  });
+  let out = "", back = 0, step = 0; const seen = new Set();
+  const node = n => { if (seen.has(n)) return ""; seen.add(n); const b = box[n];
+    return `<g class="st" style="--i:${step++}"><rect x="${b.x - nw / 2}" y="${b.y - b.h / 2}" width="${nw}" height="${b.h}" rx="3"/>` +
+      b.lines.map((t, i) => `<text x="${b.x}" y="${b.y - (b.lines.length - 1) * 10 + i * 20 + 5}" text-anchor="middle">${esc(t)}</text>`).join("") + "</g>"; };
+  edges.forEach(([u, v], k) => {
+    if (u === v) return;
+    const a = box[u], b = box[v]; out += node(u); let d, head, mx, my;
+    if (b.r > a.r) { const y1 = a.y + a.h / 2, y2 = b.y - b.h / 2 - 2, m = (y1 + y2) / 2;
+      d = `M${a.x},${y1} C${a.x},${m} ${b.x},${m} ${b.x},${y2 - 7}`; head = `${b.x - 5},${y2 - 8} ${b.x + 5},${y2 - 8} ${b.x},${y2}`; mx = (a.x + b.x) / 2; my = m;
+    } else if (b.r === a.r) { const dir = b.x > a.x ? 1 : -1, x1 = a.x + dir * nw / 2, x2 = b.x - dir * (nw / 2 + 2);
+      d = `M${x1},${a.y} L${x2 - dir * 7},${b.y}`; head = `${x2 - dir * 8},${b.y - 5} ${x2 - dir * 8},${b.y + 5} ${x2},${b.y}`; mx = (x1 + x2) / 2; my = a.y - 12;
+    } else { const x1 = a.x + nw / 2, x2 = b.x + nw / 2 + 2, far = Math.max(x1, x2) + 46 + back++ * 22;   // 되돌아가는 화살표는 오른쪽으로 돌아간다
+      d = `M${x1},${a.y} C${far},${a.y} ${far},${b.y} ${x2 + 7},${b.y}`; head = `${x2 + 8},${b.y - 5} ${x2 + 8},${b.y + 5} ${x2},${b.y}`; mx = far - 12; my = (a.y + b.y) / 2; }
+    out += `<g class="st" style="--i:${step++}"><path d="${d}"/><polygon points="${head}"/><circle cx="${mx}" cy="${my}" r="9"/><text class="no" x="${mx}" y="${my + 3.5}" text-anchor="middle">${k + 1}</text></g>` + node(v);
+  });
+  const width = W + (back ? 40 + back * 22 : 0);
+  return `<svg class="dg" viewBox="0 0 ${width} ${y - 30}" role="img" aria-label="도식">${out}</svg>`;
+}
+const levelName = level => level === "ELI5" ? "아주 쉽게" : level;
+const skillNames = {"explain-by-analogy":"비유로 설명", "worked-example":"예제 풀이", "misconception-repair":"오해 바로잡기",
+  "deepen-with-tradeoffs":"장단점 비교", "retrieval-practice":"떠올리기 연습", "distractor-from-misconception":"오답 구분",
+  "summarize-for-goal":"목표별 요약", "time-boxed-plan":"시간별 계획"};
+function sceneHtml(b, scene) {
+  const e = b.explanation;
+  if (scene === 0) {
+    if (!e) return `<div class="dim small">저장된 개념 노트입니다. 대화방에서 질문하면 이곳에서 설명과 도식, 요약을 볼 수 있습니다.</div><div class="write">${md(b.note)}</div>`;
+    return `<div class="bmeta"><span class="pill act">${esc(levelName(e.level))}</span>${e.skill ? `<span class="pill code" title="${esc(e.skill)}">${esc(skillNames[e.skill] || e.skill)}</span>` : ""}<span class="dim small">${esc(e.date)}</span><button onclick="showRecord('${esc(e.event)}')" title="무엇을 읽고 왜 이렇게 가르쳤는지: 실행 기록 ${esc(e.event)}"><svg class="icon" aria-hidden="true"><use href="#i-proof"/></svg>이 설명의 근거 보기</button>
+      <span class="dim small" style="flex-basis:100%">읽은 자료: ${b.read.length ? b.read.map(r => esc(r.split("/").pop())).join(", ") : "없음(자료 밖 지식)"}</span></div>
+      <div class="write">${md(e.text)}${e.limit ? `<div class="note"><b>비유가 맞지 않는 지점</b>${md(e.limit)}</div>` : ""}${e.check ? `<div class="ask2"><b>스스로 확인</b>${md(e.check)}</div>` : ""}</div>
+      <div class="follow"><div class="quick" role="group" aria-label="이어서 공부하기">${followHtml()}</div><span class="dim small">모르는 문장을 선택하면 그 부분을 인용해 질문할 수 있습니다.</span></div>`;
+  }
+  if (scene === 1) return b.diagram.length ? diagram(b.diagram) + `<div class="dim small" style="text-align:center; margin-top:8px">설명 노트의 순서대로 화살표를 따라가세요.</div>`
+    : '<span class="dim">이 설명에는 도식이 없다.</span>';
+  if (scene === 2) { const c = b.card, rows = [["핵심", c["핵심"]], ["예", c["예"]], ["흔한 오해", c["흔한 오해"]]].filter(r => r[1]);
+    return rows.length ? `<div class="write">` + rows.map(([k, v]) => `<div class="cardrow ${k === "흔한 오해" ? "miss" : ""}"><b>${k}</b><span>${esc(v)}</span></div>`).join("") + "</div>" : '<span class="dim">이 설명에는 한 장 요약이 없다.</span>'; }
+  const p = b.practice;
+  const history = b.previous_answers.length ? `<details id="history"><summary>이전 답안과 해설 · 최근 ${b.previous_answers.length}개</summary>` +
+    b.previous_answers.map((q, i) => questionHtml(q, i)).join("") + "</details>" : "";
+  const notice = b.practice_incomplete ? '<p class="dim small">일부 문항을 확인하지 못했습니다. 질문·정답·해설이 모두 있는 문항만 표시합니다.</p>' : "";
+  if (!p) return history + notice + '<span class="dim">지금 풀 수 있는 문제가 없습니다. 설명을 다시 요청하거나 이전 답안을 확인하세요.</span>';
+  const core = p.questions.filter(q => !q.optional);
+  return history + notice + `<div class="small dim" style="margin-bottom:8px">${core.filter(q => q.attempt).length} / ${core.length}문제 제출</div>` +
+    p.questions.map(q => q.optional && !q.attempt && !q.grading
+      ? `<details class="extraPractice" data-n="${q.n}"><summary>비슷한 문제 ${q.n} · 선택 연습</summary>${questionHtml(q,-1)}</details>`
+      : questionHtml(q,-1)).join("");
+}
+function questionHtml(q, previous) {
+    const t = q.attempt, sent = t ? null : board.sent[board.data.practice.path + "#" + q.n];
+    if (!t) return `<div class="q"><div class="qn">문제 ${q.n}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>` + (sent != null || q.grading
+        ? `<div class="row dim small">선생님이 채점하고 있어요… ${sent ? "내 답: " + esc(sent) : ""}</div>`
+        : `<textarea id="ans${q.n}" aria-label="문제 ${q.n} 답" maxlength="1000" placeholder="답을 제출하면 정답과 해설을 볼 수 있습니다."></textarea><div class="row"><button onclick="solve(${q.n})" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>제출</button></div>`) + "</div>";
+    const cls = t.result === "정답" ? "right" : t.result === "오답" ? "wrong" : "open", who = {code:"코드의 채점", model:"모델의 채점", user:"직접 표시"}[t.by] ?? "";
+    return `<div class="q ${cls}"><div class="qn">${previous >= 0 ? esc(t.at.slice(0,10)) + " · " : ""}문제 ${q.n}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>
+      <div class="row"><span class="pill ${cls === "right" ? "act" : cls === "wrong" ? "bad" : "wait"}">${esc(t.result)}</span><span class="pill ${t.by === "code" ? "code" : ""}">${who}</span><span class="small">${esc(t.reason ?? "")}</span></div>
+      <dl><dt>내 답</dt><dd>${esc(t.answer)}</dd>${t.quote ? `<dt>근거</dt><dd>"${esc(t.quote)}"</dd>` : ""}<dt>정답</dt><dd>${esc(q.answer)}</dd><dt>해설</dt><dd>${esc(q.explanation)}</dd></dl>
+      <div class="row">${t.result === "미채점"
+        ? `<span class="small dim">정답과 견주어 직접 표시한다:</span><button class="plain" onclick="mark(${q.n},'정답',${previous})">맞았다</button><button class="plain" onclick="mark(${q.n},'오답',${previous})">틀렸다</button>`
+        : `<button class="plain" onclick="if (confirm('채점을 ${t.result === "정답" ? "오답" : "정답"}으로 바로잡을까요? 정정 기록이 남습니다.')) mark(${q.n},'${t.result === "정답" ? "오답" : "정답"}',${previous})">채점이 틀렸다</button>`}</div></div>`;
+}
+function boardDraw(s) {
+  const b = board.data = s.board;
+  draw("boardConcept", s.concepts.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("") || "<option value=''>개념 없음</option>");
+  $("boardConcept").hidden = !b && !s.concepts.length;
+  $("scenes").hidden = !b;
+  $("replay").disabled = !b;
+  if (b) $("boardConcept").value = b.concept.id;
+  const left = b && b.practice ? b.practice.questions.filter(q => !q.attempt && !q.optional).length : 0;
+  const focusedScene = $("scenes").contains(document.activeElement);
+  draw("scenes", SCENES.map((n, i) => `<button class="${i === board.scene ? "on" : ""}" aria-pressed="${i === board.scene}" onclick="setScene(${i})">${n}${i === 3 && left ? " " + left : ""}</button>`).join(""));
+  if (focusedScene && !$("scenes").contains(document.activeElement)) $("scenes").children[board.scene]?.focus({preventScroll:true});
+  draw("boardWhat", b ? `<small>오늘 배울 것${b.concept.mastery ? " · " + esc(b.concept.mastery) : ""}</small><span id="boardTitle">${esc(b.concept.title)}</span>` : "<small>칠판</small>");
+  if (b && b.practice) for (const q of b.practice.questions) if (q.attempt) {
+    const key = b.practice.path + "#" + q.n;
+    delete board.sent[key]; board.drafts.delete(key);
+  }
+  const mistakes = board.scene === 0 && b?.mistakes?.length ? `<details id="mistakes"><summary>오답 기록 ${b.mistakes.length}건 · 내가 틀린 부분 보기</summary>` +
+    b.mistakes.map(m => `<p><span class="dim small">${esc(m.date)}</span><br>${esc(m.text)}</p>`).join("") + "</details>" : "";
+  const html = b ? sceneHtml(b, board.scene) : `<div class="start-study">
+    <strong>무엇을 공부할까요?</strong>
+    <p>배울 개념을 물어보면 이곳에 설명과 요약이 생깁니다. 가지고 있는 노트나 PDF부터 추가해도 됩니다.</p>
+    <div class="action-pair"><button class="primary" onclick="setRoom(''); $('text').focus()"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>질문 쓰기</button>
+    <button onclick="$('srcOpen').click()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>내 자료 추가</button></div></div>`;
+  const key = JSON.stringify([b?.concept.id, b?.explanation?.path, b?.practice?.path, board.scene]);
+  const expanded = board.renderKey === key ? [...document.querySelectorAll(".extraPractice[open]")].map(d => d.dataset.n) : [];
+  if (board.renderKey !== key) { delete drawn.boardBody; board.renderKey = key; }
+  const keepHistory = $("history")?.open && board.historyConcept === b?.concept.id;
+  board.historyConcept = b?.concept.id;
+  if (!draw("boardBody", mistakes + html)) return;
+  document.querySelectorAll(".extraPractice").forEach(d => d.open = expanded.includes(d.dataset.n));
+  if (keepHistory && $("history")) $("history").open = true;
+  document.querySelectorAll("#boardBody .write > *").forEach((el, i) => el.style.setProperty("--i", i));
+  document.querySelectorAll("#boardBody textarea").forEach(t => {
+    const key = b.practice.path + "#" + t.id.slice(3);
+    t.value = board.drafts.get(key) || "";
+    t.oninput = () => { t.setCustomValidity(""); board.drafts.set(key, t.value); };
+  });
+  board.key = (b ? b.concept.id + "|" + (b.explanation?.path ?? "") : "") + "|" + board.scene;
+  inkFit();
+}
+function setScene(i) { board.scene = Math.max(0, Math.min(SCENES.length - 1, i)); $("boardScroll").scrollTop = 0; if (board.data) boardDraw(lastState); }
+function openBoard(concept) {
+  if (document.body.classList.contains("library")) toggleLibrary(false);
+  if (concept) { board.concept = concept; board.scene = 0; switchRoom(concept); $("boardScroll").scrollTop = 0; }
+  if (matchMedia("(max-width: 680px)").matches) setTab("board");
+  refresh();
+}
+async function solve(n) {
+  const p = board.data.practice, field = $("ans" + n), answer = field.value.trim();
+  if (!answer) { field.focus(); field.setCustomValidity("답을 먼저 적어 주세요."); field.reportValidity(); return; }
+  const key = p.path + "#" + n;
+  if (key in board.sent) return;
+  board.sent[key] = answer;
+  boardDraw(lastState);
+  await post("/api/solve", {practice:p.path, n, answer});
+  delete board.sent[key];
+  await refresh();
+  boardDraw(lastState);
+}
+function mark(n, result, previous) {
+  const practice = previous < 0 ? board.data.practice.path : board.data.previous_answers[previous].attempt.practice;
+  post("/api/mark", {practice, n, result});
+}
+// 분필: 칠판 위에 손으로 긋는다. 분필을 집으면 그 색으로 그어지고 다시 누르면 내려놓는다. 장마다 따로 남고, 저장하지 않는다
+const ink = $("ink"), CHALKS = ["흰 분필", "노란 분필", "분홍 분필", "파란 분필"];
+const chalkColor = n => "rgb(" + getComputedStyle(document.documentElement).getPropertyValue("--ck" + n).trim() + ")";
+$("chalks").innerHTML = CHALKS.map((name, i) => `<button class="chalk" data-n="${i + 1}" style="--ck:var(--ck${i + 1})" title="${name}로 긋는다" aria-label="${name}"></button>`).join("");
+function inkLine(g, line) { g.strokeStyle = chalkColor(line.n); g.beginPath(); line.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+function inkFit() {
+  const dpr = devicePixelRatio || 1;
+  ink.width = Math.round(ink.clientWidth * dpr); ink.height = Math.round(ink.clientHeight * dpr);
+  const g = ink.getContext("2d"); g.scale(dpr, dpr); g.lineWidth = 3.2; g.lineCap = g.lineJoin = "round"; g.globalAlpha = .92;
+  for (const line of board.ink[board.key] ?? []) inkLine(g, line);
+}
+let stroke = null;
+ink.addEventListener("pointerdown", e => { ink.setPointerCapture(e.pointerId); stroke = { n:board.chalk, pts:[[e.offsetX, e.offsetY]] }; (board.ink[board.key] ??= []).push(stroke); });
+ink.addEventListener("pointermove", e => { if (!stroke) return; const g = ink.getContext("2d"), [x, y] = stroke.pts[stroke.pts.length - 1];
+  stroke.pts.push([e.offsetX, e.offsetY]); g.strokeStyle = chalkColor(stroke.n); g.beginPath(); g.moveTo(x, y); g.lineTo(e.offsetX, e.offsetY); g.stroke(); });
+["pointerup", "pointercancel"].forEach(n => ink.addEventListener(n, () => stroke = null));
+new ResizeObserver(inkFit).observe($("boardWrap"));
+document.querySelectorAll(".chalk").forEach(c => c.addEventListener("click", () => {
+  board.chalk = board.chalk === +c.dataset.n ? 0 : +c.dataset.n;
+  document.body.classList.toggle("pen", board.chalk > 0);
+  document.querySelectorAll(".chalk").forEach(x => x.classList.toggle("on", +x.dataset.n === board.chalk));
+}));
+$("penClear").addEventListener("click", () => { delete board.ink[board.key]; inkFit(); });
+$("replay").addEventListener("click", () => { drawn.boardBody = null; if (board.data) boardDraw(lastState); });
+$("boardConcept").addEventListener("change", e => { openBoard(e.target.value); });
+// 칠판에서 끌어 고른 문장을 인용해 묻는다. 인용은 그 칠판의 개념에 대한 질문으로 간다
+let quoted = null;      // {text, concept}
+function renderQuote(q) {
+  quoted = q;
+  $("quoteBar").hidden = !q;
+  $("quoteText").textContent = q ? "칠판에서: “" + q.text + "”" : "";
+}
+function setQuote(q) { renderQuote(q); refresh(); }
+function boardSelection() {
+  const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0), body = $("boardBody");
+  if (!body.contains(range.commonAncestorContainer) || !board.data) return null;
+  const text = sel.toString().replace(/\s+/g, " ").trim();
+  return text.length >= 2 ? { text:text.slice(0, 300), rect:range.getBoundingClientRect() } : null;
+}
+document.addEventListener("selectionchange", () => {
+  const s = boardSelection(), b = $("askSel");
+  if (!s) return void (b.hidden = true);
+  b.hidden = false; b.style.left = Math.max(8, Math.min(innerWidth - 150, s.rect.left)) + "px"; b.style.top = Math.min(innerHeight - 40, s.rect.bottom + 6) + "px";
+});
+$("askSel").addEventListener("mousedown", e => e.preventDefault());      // 누르는 동안 고른 글이 풀리지 않게
+$("askSel").addEventListener("click", () => {
+  const s = boardSelection(); if (!s) return;
+  switchRoom(board.data.concept.id); setQuote({ text:s.text, concept:room }); getSelection().removeAllRanges(); $("askSel").hidden = true;
+  if (matchMedia("(max-width: 680px)").matches) setTab("home"); $("text").focus();
+});
+$("quoteDrop").addEventListener("click", () => setQuote(null));
+$("say").addEventListener("submit", async e => {
+  e.preventDefault();
+  const input = $("text"), button = e.currentTarget.querySelector("button");
+  const original = input.value, dest = room, quote = quoted;
+  const text = original.trim() || (quote ? "이 부분이 이해가 안 돼요. 더 쉽게 풀어서 설명해 주세요." : "");
+  if (!text || button.disabled) return;
+  button.disabled = true;
+  const j = await post("/api/chat", {text, concept:dest || "", quote:quote?.text || ""});
+  button.disabled = false;
+  if (j.error) return;
+  if (dest === room && original === input.value && quote === quoted) { input.value = ""; setQuote(null); }
+  else if (dest !== room && drafts.get(dest)?.value === original && drafts.get(dest)?.quote === quote) drafts.delete(dest);
+});
+$("chat").addEventListener("click", e => {
+  const log = e.target.closest("[data-event]");
+  if (log) show("실행 기록 · " + log.dataset.event, "/api/record?message=" + encodeURIComponent(log.dataset.event));
+  const example = e.target.closest("[data-example]");
+  if (example) {
+    const input = $("text");
+    if (!input.value.trim()) input.value = example.textContent.trim();
+    input.focus();
+  }
+});
+$("chatClear").addEventListener("click", () => { const name = room ? `'${lastState.concepts.find(c => c.id === room)?.title ?? room}' 방` : "자유 질문 방";
+  if (confirm(name + "의 대화를 비울까요? 배운 것, 실행 기록, 자료는 그대로 남고, 지운 대화는 작업 공간에 보관 파일로 남습니다.")) post("/api/chat/clear", {concept:room || "free"}); });
+document.querySelectorAll("#recScope button").forEach(b => b.addEventListener("click", () => setScope("rec", b.dataset.s)));
+$("setupDock").addEventListener("submit", e => { e.preventDefault(); const t = $("setupText").value.trim(); if (!t) return; $("setupText").value = ""; setupSay(t); });
+$("setupClear").addEventListener("click", () => { if (confirm("말로 바꾼 기록을 비울까요? 바꾼 설정은 그대로입니다.")) post("/api/chat/clear", {channel:"setup"}); });
+Object.entries(SIDE).forEach(([tab, id]) => $(id).addEventListener("click", () => sideOpen(tab)));
+document.querySelectorAll("#sideTabs button").forEach(b => b.addEventListener("click", () => { if ($("side").dataset.tab !== b.dataset.side) sideOpen(b.dataset.side); }));
+$("sideClose").addEventListener("click", () => sideOpen($("side").dataset.tab));
+$("moreOpen").addEventListener("click", () => sideOpen($("side").dataset.tab || "help"));
+document.addEventListener("keydown", e => {
+  if (e.target.matches(".toc, .src .name, .rec, #srcDrop, #status.wait") && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("side").hidden && !document.querySelector("dialog[open]")) sideOpen($("side").dataset.tab); });
+$("calPrev").addEventListener("click", () => calMove(-1)); $("calNext").addEventListener("click", () => calMove(1));
+$("calToday").addEventListener("click", () => { cal.y = 0; calDraw(lastState); });
+$("todayGo").addEventListener("click", () => post("/api/due", {}));
+$("askLater").addEventListener("click", askLater); $("ask").addEventListener("cancel", askLater);
+$("status").addEventListener("click", () => { if (lastState && askIds(lastState).length && !$("ask").open) $("ask").showModal(); });
+// 자료: 전체 선택 · 전체 해제, 이 개념을 위한 웹 검색(넣은 자료는 이 개념의 근거로도 들어간다)
+let webFor = "";
+$("srcAll").addEventListener("click", () => { const b = lastState.board; if (b) post("/api/basis", {concept:b.concept.id, sources:lastState.sources.map(f => f.path)}); });
+$("srcNone").addEventListener("click", () => { const b = lastState.board; if (b) post("/api/basis", {concept:b.concept.id, sources:[]}); });
+$("srcWeb").addEventListener("click", () => { const b = lastState.board; webFor = b?.concept.id || ""; $("webQuery").value = b?.concept.title || ""; $("srcFileMsg").textContent = ""; setWay("web"); webNote(); $("src").showModal(); });
+function webNote() { const c = lastState.concepts.find(x => x.id === webFor); $("webFor").hidden = !c; if (c) $("webForName").textContent = c.title; }
+$("newConcept").addEventListener("submit", async e => {
+  e.preventDefault();
+  const input = $("newName"), button = e.currentTarget.querySelector("button");
+  const name = input.value.trim();
+  if (!name || button.disabled) return;
+  button.disabled = true;
+  switchRoom("");
+  const res = await post("/api/chat", {text:name + "에 대해 처음부터 설명해 줘"});
+  button.disabled = false;
+  if (res.error) return;
+  if (input.value.trim() === name) input.value = "";
+  if (!room && matchMedia("(max-width: 680px)").matches) setTab("home");
+});
+function toggleBasis(path) {      // 칠판에 올린 개념의 근거 자료를 넣고 뺀다. 이벤트가 되어 코드가 개념 노트를 고친다
+  const b = lastState.board; if (!b) return;
+  const next = b.sources.includes(path) ? b.sources.filter(x => x !== path) : [...b.sources, path];
+  post("/api/basis", {concept:b.concept.id, sources:next});
+}
+$("web").addEventListener("submit", e => { e.preventDefault(); const q = $("webQuery").value.trim(); if (!q) return; $("webQuery").value = ""; post("/api/search", {query:q}); });
+$("srcOpen").addEventListener("click", () => { $("srcFileMsg").textContent = ""; webFor = ""; webNote(); setWay("file"); $("src").showModal(); });
+function setWay(way) {
+  document.querySelectorAll("#src [data-way]").forEach(b => selectChoice(b, b.dataset.way === way));
+  document.querySelectorAll("#src [data-pane]").forEach(d => d.hidden = d.dataset.pane !== way);
+}
+document.querySelectorAll("#src [data-way]").forEach(b => b.addEventListener("click", () => setWay(b.dataset.way)));
+const readAs = (file, how) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r[how](file); });
+async function attach(files) {      // 첨부한 파일을 하나씩 넣는다. 글 파일은 글로, PDF는 그대로 보내 서버의 코드가 글자를 뽑는다
+  const said = [];
+  for (const f of files) {
+    const pdf = /\.pdf$/i.test(f.name);
+    if (!pdf && !/\.(md|txt)$/i.test(f.name)) { said.push(`${f.name}: 넣을 수 있는 파일은 .md, .txt, .pdf다.`); continue; }
+    if (f.size > 25_000_000) { said.push(`${f.name}: 파일이 너무 크다(25MB까지).`); continue; }
+    $("srcFileMsg").textContent = `${f.name} 넣는 중…`;
+    try {
+      const body = pdf ? {name:f.name, data:(await readAs(f, "readAsDataURL")).split(",")[1]} : {name:f.name, text:await readAs(f, "readAsText")};
+      const r = await fetch("/api/source", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      const j = await r.json(); said.push(f.name + ": " + (j.error ?? "접수했습니다. 처리 결과는 기록에서 확인하세요."));
+    } catch (e) { said.push(`${f.name}: 읽지 못했다.`); }
+  }
+  $("srcFileMsg").innerHTML = said.map(esc).join("<br>"); $("srcFiles").value = ""; refresh();
+}
+$("srcDrop").addEventListener("click", () => $("srcFiles").click());
+$("srcFiles").addEventListener("change", e => attach([...e.target.files]));
+["dragover", "dragleave", "drop"].forEach(n => $("srcDrop").addEventListener(n, e => { e.preventDefault(); $("srcDrop").classList.toggle("over", n === "dragover"); if (n === "drop") attach([...e.dataTransfer.files]); }));
+$("webAdd").addEventListener("click", () => picked.size ? decideMany([...picked], true) : alert("넣을 후보를 먼저 고른다."));
+$("webDrop").addEventListener("click", () => { const rest = lastState.candidates.map(c => c.id).filter(id => !picked.has(id)); if (rest.length && confirm(`고르지 않은 후보 ${rest.length}건을 버릴까요? 같은 주소는 다시 제안하지 않습니다.`)) decideMany(rest, false); });
+$("who").addEventListener("click", meOpen);
+$("meLater").addEventListener("click", () => $("me").close());
+$("meSave").addEventListener("click", async () => {
+  const r = await fetch("/api/memory", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:$("meName").value, goal:$("meGoal").value, level:$("meLevel").value, style:$("meStyle").value})});
+  const j = await r.json(); if (j.error) return $("meMsg").textContent = j.error;
+  $("me").close(); refresh();
+});
+$("srcAdd").addEventListener("click", async () => { const j = await post("/api/source", {name:$("srcName").value.trim(), text:$("srcText").value}); if (!j.error) { $("srcName").value = ""; $("srcText").value = ""; $("src").close(); } });
+$("due").addEventListener("click", async () => { const j = await post("/api/due", {}); if (!j.queued) alert("복습일이 된 개념이 없다."); });
+let llmState = null;
+function llmDraw(j) {
+  llmState = j;
+  $("llmPreset").innerHTML = Object.keys(j.presets).map(n => `<option value="${esc(n)}" ${n === j.preset ? "selected" : ""}>${esc(n)}${j.presets[n].needs_cloud ? " (클라우드)" : ""}</option>`).join("");
+  $("llmCloud").checked = j.allow_cloud; $("llmWeb").checked = j.allow_web;
+  const keyRow = ([n, has]) => `<div class="key-row">
+      <label class="small" for="key-${esc(n)}">${esc(n)}<br><span class="pill" data-used="${esc(n)}" hidden>선택한 모델에 필요</span></label>
+      <input type="password" id="key-${esc(n)}" data-key="${esc(n)}" autocomplete="off" placeholder="${has ? "설정됨 · 변경 시 입력" : "없음"}" style="flex:1">
+      ${has ? `<label class="small dim" style="white-space:nowrap"><input type="checkbox" data-clear="${esc(n)}"> 지우기</label>` : ""}</div>`;
+  const all = Object.entries(j.keys);
+  $("llmKeys").innerHTML = all.filter(([n]) => !j.search_keys.includes(n)).map(keyRow).join("");
+  $("webKeys").innerHTML = all.filter(([n]) => j.search_keys.includes(n)).map(keyRow).join("");
+  llmModels();
+}
+function llmModels() { const p = llmState.presets[$("llmPreset").value]; $("llmModels").textContent = p.models.join(" · ") + (p.keys.length ? " — 필요한 키: " + p.keys.join(", ") : " — 키가 필요 없다(로컬)");
+  document.querySelectorAll("#llmKeys [data-used]").forEach(e => e.hidden = !p.keys.includes(e.dataset.used)); }
+$("llmPreset").addEventListener("change", llmModels);
+function soulDraw() { const p = lastState.persona, mode = $("soulMode").value, own = mode === p.custom;
+  $("soulText").textContent = own ? "직접 적은 글이 그대로 말투가 된다." : p.presets[mode]; $("soulNote").hidden = !own; }
+$("soulMode").addEventListener("change", soulDraw);
+$("soulSave").addEventListener("click", async () => {
+  const r = await fetch("/api/persona", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:$("soulMode").value, note:$("soulNote").value})});
+  const j = await r.json(); $("soulMsg").textContent = j.error ?? "바꿨다. 다음 설명부터 적용된다."; refresh();
+});
+$("llmSave").addEventListener("click", async () => {
+  const keys = {}, clear = [];
+  $("conn").querySelectorAll("input[data-key]").forEach(i => { if (i.value.trim()) keys[i.dataset.key] = i.value.trim(); });
+  $("conn").querySelectorAll("input[data-clear]").forEach(i => { if (i.checked) clear.push(i.dataset.clear); });
+  const cloud = $("llmCloud").checked;
+  if (cloud && !llmState.allow_cloud && !confirm("클라우드 모델을 허용할까요? 질문과 자료의 내용이 바깥의 API로 나가고 비용이 듭니다.")) return;
+  const r = await fetch("/api/llm", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:$("llmPreset").value, allow_cloud:cloud, allow_web:$("llmWeb").checked, keys, clear})});
+  const j = await r.json();
+  $("llmMsg").textContent = j.error ?? "저장했다. 다음 요청부터 적용된다.";
+  if (!j.error) { llmDraw(j); refresh(); }
+});
+$("llmTest").addEventListener("click", async () => {
+  $("llmMsg").textContent = "모델을 불러 보는 중…";
+  const j = await (await fetch("/api/llm/test", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"})).json();
+  $("llmMsg").textContent = j.ok ? `연결됨: ${j.model}${j.local ? " (로컬)" : " (클라우드)"}` : "실패: " + j.error;
+});
+// 코어: 비서의 상태를 나타내는 원형 홀로그램. 색과 속도는 실제 상태를 따른다.
+const orb = { mode:"idle", t:0, mix:0, spin:0, canvas:$("orb") };
+let COLORS = {};
+function readColors() {   // 대기·판단 중은 AI의 색, 승인 대기는 주의의 색, 오류는 위험의 색
+  const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).split(",").map(Number);
+  COLORS = { idle:v("--a"), think:v("--a"), wait:v("--w"), error:v("--b") };
+  orb.glow = Number(getComputedStyle(document.documentElement).getPropertyValue("--glow"));
+}
+const RINGS = [ {r:.94, w:1, speed:.10, arcs:[[0,.9],[1.1,2.6],[2.9,4.4],[4.7,6.0]]}, {r:.80, w:2.5, speed:-.22, arcs:[[0,1.7],[2.2,3.3],[4.0,5.6]]},
+                {r:.66, w:1, speed:.34, arcs:[[0,.6],[.9,2.9],[3.4,3.9],[4.3,6.1]]}, {r:.52, w:4, speed:-.5, arcs:[[.3,1.4],[3.4,4.6]]}, {r:.40, w:1, speed:.8, arcs:[[0,2.4],[3.1,5.6]]} ];
+const DOTS = Array.from({length:70}, (_, i) => ({ a:(i * 2.399963) % 6.2832, r:.3 + ((i * 37) % 67) / 100, s:.15 + ((i * 13) % 10) / 25, z:1 + (i % 3) * .5 }));
+readColors();
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function orbDraw(now) {
+  const c = orb.canvas, dpr = devicePixelRatio || 1, size = c.clientWidth;
+  if (c.width !== Math.round(size * dpr)) { c.width = c.height = Math.round(size * dpr); }
+  const g = c.getContext("2d"), R = c.width / 2, dt = Math.min(.05, (now - (orb.last ?? now)) / 1000); orb.last = now;
+  const rate = still.matches ? 0 : orb.mode === "think" ? 3.2 : 1;
+  orb.spin += dt * rate; orb.t += dt * (still.matches ? 0 : 1);
+  const to = COLORS[orb.mode]; orb.rgb = (orb.rgb ?? [...to]).map((v, i) => v + (to[i] - v) * Math.min(1, dt * 4));
+  const col = a => `rgba(${orb.rgb.map(Math.round).join(",")},${a})`;
+  g.clearRect(0, 0, c.width, c.height); g.save(); g.translate(R, R); g.lineCap = "butt";
+  const breath = .5 + .5 * Math.sin(orb.t * (orb.mode === "think" ? 4 : 1.4));
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, R * .36);                       // 중심의 빛
+  glow.addColorStop(0, col(.75 + .25 * breath)); glow.addColorStop(.25, col(.35 + .2 * breath)); glow.addColorStop(1, col(0));
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * .36, 0, 6.2832); g.fill();
+  g.shadowColor = col(.9); g.shadowBlur = 10 * dpr * orb.glow;
+  RINGS.forEach((ring, i) => {                                                      // 끊어진 고리
+    const blink = orb.mode === "wait" && i === 0 ? .35 + .65 * breath : 1;
+    g.strokeStyle = col((.85 - i * .08) * blink); g.lineWidth = ring.w * dpr;
+    ring.arcs.forEach(([a, b]) => { g.beginPath(); g.arc(0, 0, R * ring.r, a + orb.spin * ring.speed, b + orb.spin * ring.speed); g.stroke(); });
+  });
+  g.shadowBlur = 0; g.strokeStyle = col(.45); g.lineWidth = dpr;                    // 바깥 눈금
+  for (let i = 0; i < 72; i++) { const a = i * 6.2832 / 72 - orb.spin * .05, len = i % 6 ? .02 : .045;
+    g.beginPath(); g.moveTo(Math.cos(a) * R * .97, Math.sin(a) * R * .97); g.lineTo(Math.cos(a) * R * (.97 + len), Math.sin(a) * R * (.97 + len)); g.stroke(); }
+  DOTS.forEach(d => { const a = d.a + orb.spin * d.s; g.fillStyle = col(.7 * (1.05 - d.r));                // 입자
+    g.fillRect(Math.cos(a) * R * d.r, Math.sin(a) * R * d.r, d.z * dpr, d.z * dpr); });
+  if (orb.mode === "think") { g.strokeStyle = col(.95); g.lineWidth = 3 * dpr; g.shadowColor = col(1); g.shadowBlur = 16 * dpr * orb.glow;   // 탐침
+    g.beginPath(); g.arc(0, 0, R * .87, orb.spin * 1.4, orb.spin * 1.4 + .9); g.stroke(); }
+  g.restore(); requestAnimationFrame(orbDraw);
+}
+requestAnimationFrame(orbDraw);
+function setTab(tab) {
+  document.body.dataset.tab = tab;
+  document.querySelectorAll("#tabs [data-tab]").forEach(x => selectChoice(x, $("side").hidden && x.dataset.tab === tab));
+  if (tab === "home") $("chat").scrollTop = $("chat").scrollHeight;
+}
+document.querySelectorAll("#tabs button[data-tab]").forEach(b => b.addEventListener("click", () => { if (!$("side").hidden) sideOpen($("side").dataset.tab); setTab(b.dataset.tab); }));
+function setTheme(t) {
+  document.documentElement.dataset.theme = t; localStorage.setItem("sensai-theme", t);
+  $("theme").textContent = t === "light" ? "지금: 라이트 → 다크로" : "지금: 다크 → 라이트로";
+  document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#ffffff" : "#000000";
+  readColors(); inkFit();
+}
+setTheme(document.documentElement.dataset.theme);
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("ko-KR", {hour12:false}); }
+tick(); setInterval(tick, 1000);
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

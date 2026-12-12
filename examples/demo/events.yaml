@@ -1,0 +1,113 @@
+# 재생할 이벤트. 위에서부터 차례로 들어간다.
+# replay.approval 은 승인 요청이 떴을 때 사용자가 누른 답이다(이벤트 내용이 아니다).
+
+# 1. 같은 개념을 다시 묻는다 → 이전 기록을 읽고 설명 수준을 바꾼다. 캘린더 반영은 거절한다.
+- id: evt-0001
+  type: question
+  at: 2026-12-08T09:00:00+09:00
+  concept: tool-calling
+  text: 함수 호출이 뭔지 다시 설명해 줘. 저번 설명은 잘 이해가 안 됐어.
+  replay: {approval: reject}
+
+# 2. 같은 이벤트가 한 번 더 들어온다 → 코드가 중복으로 판정한다.
+- id: evt-0001
+  type: question
+  at: 2026-12-08T09:00:00+09:00
+  concept: tool-calling
+  text: 함수 호출이 뭔지 다시 설명해 줘. 저번 설명은 잘 이해가 안 됐어.
+
+# 3. 인사 → 학습 상태와 무관하다.
+- id: evt-0002
+  type: question
+  at: 2026-12-08T09:05:00+09:00
+  text: 고마워, 오늘도 잘 부탁해
+
+# 4. 새 자료가 들어온다 → 요약 수업을 준비한다.
+- id: evt-0003
+  type: source_added
+  at: 2026-12-08T10:00:00+09:00
+  path: /sources/agent-memory-notes.md
+
+# 5. 같은 내용의 파일이 다른 이름으로 들어온다 → 코드가 중복으로 판정한다.
+- id: evt-0004
+  type: source_added
+  at: 2026-12-08T10:02:00+09:00
+  path: /sources/inbox-agent-memory-copy.md
+
+# 6. 12월 5일의 오답 기록이 채점 오류로 정정된다 → 그 기록으로 만든 연습을 바로잡는다.
+- id: evt-0005
+  type: correction
+  at: 2026-12-08T11:00:00+09:00
+  corrects: evt-h001
+  text: 채점 오류였다. 실제 답은 '애플리케이션'이었고 정답이다.
+  changes: {result: 정답}
+
+# 7. 하루 학습 시간을 30분에서 10분으로 줄인다 → 오늘의 수업을 다시 짠다.
+- id: evt-0006
+  type: profile_changed
+  at: 2026-12-08T12:00:00+09:00
+  changes: {daily_minutes: 10}
+
+# 8. 이미 익힌 개념을 묻는다 → 설명 노트와 연습을 늘리지 않는다.
+- id: evt-0007
+  type: question
+  at: 2026-12-08T13:00:00+09:00
+  concept: react-loop
+  text: 생각-행동-관찰 반복에서 관찰 다음에 뭘 하더라?
+
+# 9. 확인 문제를 또 틀린다(12월 5일과 다른 새 오답) → 더 쉬운 설명과 이 오답을 겨냥한 연습.
+#    복습 일정은 1번에서 거절한 것과 같은 제안이라 다시 올리지 않는다.
+- id: evt-0008
+  type: quiz_result
+  at: 2026-12-08T14:00:00+09:00
+  concept: tool-calling
+  text: "확인 질문 '모델이 내놓는 것은 무엇인가?'에 '함수를 실행한 결과'라고 답함"
+  changes: {result: 오답}
+
+# 10. 같은 채점 기록이 다른 ID로 다시 수집된다 → 코드가 중복으로 판정한다.
+- id: evt-0009
+  type: quiz_result
+  at: 2026-12-08T14:03:00+09:00
+  concept: tool-calling
+  text: "확인 질문 '모델이 내놓는 것은 무엇인가?'에 '함수를 실행한 결과'라고 답함"
+  changes: {result: 오답}
+
+# 11. 노트가 없는 개념을 처음 묻는다 → 개념 노트를 만들고 설명한다. 복습 일정은 승인한다.
+- id: evt-0010
+  type: question
+  at: 2026-12-08T15:00:00+09:00
+  concept: agent-memory
+  text: 에이전트의 장기 기억은 단기 기억이랑 뭐가 달라?
+  replay: {approval: approve}
+
+# 12. 4번의 자료를 고쳐서 다시 저장한다(두 줄이 바뀜) → 바뀐 줄을 코드가 찾고, 요약 수업을 바로잡는다.
+- id: evt-0011
+  type: source_added
+  at: 2026-12-08T16:00:00+09:00
+  path: /sources/agent-memory-notes.md
+  replay: {copy: {from: revisions/agent-memory-notes.v2.md, to: sources/agent-memory-notes.md}}
+
+# 13. 같은 자료를 또 저장한다(줄 끝 공백과 빈 줄만 달라짐) → 코드가 보류한다.
+- id: evt-0012
+  type: source_added
+  at: 2026-12-08T16:05:00+09:00
+  path: /sources/agent-memory-notes.md
+  replay: {copy: {from: revisions/agent-memory-notes.v3.md, to: sources/agent-memory-notes.md}}
+
+# 14. 다음 날 아침, 복습일이 된 개념 → 복습 문제를 준비한다.
+- id: evt-0013
+  type: review_due
+  at: 2026-12-09T09:00:00+09:00
+  concept: tool-calling
+
+# 15. 이미 익힌 개념의 복습 알림 → 코드가 보류한다.
+- id: evt-0014
+  type: review_due
+  at: 2026-12-09T09:00:00+09:00
+  concept: react-loop
+
+# 16. 11번에서 만든 것을 사용자가 취소한다 → 결과물은 '취소됨', 승인했던 캘린더 일정도 빠진다. 모델을 부르지 않는다.
+- id: evt-0015
+  type: cancel
+  at: 2026-12-09T09:10:00+09:00
+  corrects: evt-0010

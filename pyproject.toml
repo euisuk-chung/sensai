@@ -1,0 +1,37 @@
+[project]
+name = "sensai"
+version = "0.0.1"
+description = "SensAI: a personal AI tutor built on LangChain Deep Agents"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "deepagents",
+    "langchain",
+    "langchain-ollama",
+    "langgraph",
+    "pyyaml",
+    "pydantic",
+    "python-dotenv>=1.2.4",
+    "langgraph-checkpoint-sqlite>=3.1.3",
+    "langchain-tavily>=0.2.18",
+    "langchain-anthropic>=1.9.0",
+    "langchain-google-genai>=4.5.4",
+    "langchain-openai>=1.8.8",
+    "pypdf>=7.3.1",
+]
+
+[project.scripts]
+sensai = "sensai.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sensai"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

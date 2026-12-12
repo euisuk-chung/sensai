@@ -1,0 +1,6 @@
+# 사용자의 목표와 선호. 사용자만 고친다(에이전트는 읽기 전용).
+honorific: 하늘 님       # 선생님(SensAI)이 나를 부르는 이름
+goal: 에이전틱 AI의 핵심 개념을 남에게 설명할 수 있을 만큼 이해한다
+level: 전공자            # ELI5 | 입문 | 전공자 | 전문가
+explanation_style: 예시 위주
+daily_minutes: 30

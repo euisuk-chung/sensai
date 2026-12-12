@@ -1,0 +1,62 @@
+# SensAI 설정. 코드는 역할 이름으로 모델을 요청하고, 이 파일이 역할을 모델에 연결한다.
+preset: local              # local | hybrid | api | api-gemini | api-openai
+allow_cloud: false         # false면 로컬이 아닌 모델은 목록에 있어도 부르지 않는다
+
+presets:
+  local:
+    tutor:    [ollama:qwen3-vl:8b-instruct]
+    vision:   [ollama:qwen3-vl:8b-instruct]
+    research: [ollama:qwen3-vl:8b-instruct]
+    grade:    [ollama:qwen3-vl:8b-instruct]
+  hybrid:
+    tutor:    [ollama:qwen3-vl:8b-instruct, anthropic:claude-sonnet-5-5]
+    vision:   [ollama:qwen3-vl:8b-instruct]
+    research: [ollama:qwen3-vl:8b-instruct, anthropic:claude-sonnet-5-5]
+    grade:    [ollama:qwen3-vl:8b-instruct, anthropic:claude-haiku-5-5]
+  api:
+    tutor:    [anthropic:claude-sonnet-5-5]
+    vision:   [anthropic:claude-sonnet-5-5]
+    research: [anthropic:claude-sonnet-5-5]
+    grade:    [anthropic:claude-haiku-5-5]
+  api-gemini:
+    tutor:    [google_genai:gemini-3.8-flash]
+    vision:   [google_genai:gemini-3.8-flash]
+    research: [google_genai:gemini-3.8-flash]
+    grade:    [google_genai:gemini-3.8-flash]
+  api-openai:
+    tutor:    [openai:gpt-6.1-sol]
+    vision:   [openai:gpt-6.1-sol]
+    research: [openai:gpt-6.1-sol]
+    grade:    [openai:gpt-6.1-sol]
+
+models:
+  ollama:qwen3-vl:8b-instruct:
+    local: true
+    vision: true
+    input_budget: 24000
+    params:
+      num_ctx: 32768
+      temperature: 0.2
+      num_predict: 2048          # 출력 상한. 없으면 반복 생성에 빠졌을 때 수십 분 동안 멈춘다
+      repeat_penalty: 1.1
+      client_kwargs: { timeout: 240 }   # 호출 한 번의 시간 제한(초)
+  anthropic:claude-sonnet-5-5:
+    local: false
+    vision: true
+    input_budget: 150000
+    params: {}                 # 이 모델은 temperature를 받지 않는다
+  anthropic:claude-haiku-5-5:
+    local: false
+    vision: true
+    input_budget: 150000
+    params: {}                 # 이 모델은 temperature를 받지 않는다
+  google_genai:gemini-3.8-flash:
+    local: false
+    vision: true
+    input_budget: 150000
+    params: {}                 # 이 모델은 temperature를 받지 않는다
+  openai:gpt-6.1-sol:
+    local: false
+    vision: true
+    input_budget: 150000
+    params: {}

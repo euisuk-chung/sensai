@@ -1,0 +1,2 @@
+# This revision tests whitespace-only edits.
+examples/demo/revisions/agent-memory-notes.v3.md -whitespace

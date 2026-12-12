@@ -1,0 +1,7 @@
+# 재생을 시작하기 전에 이미 처리된 기록. 저장소에 '처리함'으로 들어간다.
+- id: evt-h001
+  type: quiz_result
+  at: 2026-12-05T21:10:00+09:00
+  concept: tool-calling
+  text: "확인 질문 '함수를 실제로 실행하는 것은 누구인가?'에 '모델'이라고 답함"
+  changes: {result: 오답}
