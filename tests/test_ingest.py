@@ -127,3 +127,12 @@ def test_index_picks_the_passages_closest_to_the_question():
     scores = index.rank("함수 호출에서 실행은 누가 하나", [("a", p) for p in parts])
     assert parts[scores.index(max(scores))].startswith("## 핵심")
     assert index.passages("가" * 2000) and all(len(p) <= index.PASSAGE for p in index.passages("가" * 2000))
+
+
+def test_correction_targets_only_the_derived_exercise(ws, store):
+    for index in (1, 2):
+        path = f"/knowledge/p{index}.md"
+        store.add_output(path, "evt-h001", "practice", "tool-calling")
+        store.set_meta("targets:v1:" + path, ["evt-h001"] if index == 1 else ["other"])
+    verdict = ingest(event("fixed", "correction", corrects="evt-h001", changes={"result": "정답"}), ws, store)
+    assert verdict.context["practices"] == verdict.context["affected_practices"] == ["/knowledge/p1.md"]

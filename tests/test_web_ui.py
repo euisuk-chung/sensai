@@ -26,6 +26,19 @@ def test_study_ui(tmp_path, monkeypatch):
     apply = Mock(return_value=None)
     monkeypatch.setattr("sensai.server.llm_settings.apply", apply)
     app, _ = with_practice(tmp_path)
+    plan = "/knowledge/_plans/plan.md"
+    file = app.ws.resolve(plan)
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("""---
+date: 2026-12-13
+steps:
+- {concept: tool-calling, title: 함수 호출, minutes: 5, scene: 1, task: 두 역할을 나누어 설명하기}
+- {concept: tool-calling, title: 함수 호출, minutes: 5, scene: 3, task: 문제 풀고 해설 확인하기}
+---
+- [5분] 설명
+- [5분] 적용
+""")
+    app.store().add_output(plan, "evt-plan", "plan", None)
     with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -56,6 +69,14 @@ async def _check_ui(port):
         await js("document.querySelector('#scenes button').focus()")
         await tab.call("Input.dispatchKeyEvent", type="keyDown", key="ArrowRight")
         assert await js("document.activeElement === $('scenes').children[1] && board.scene === 1")
+        for width, height, index, scene in [(1920, 1080, 0, 1), (800, 500, 1, 3)]:
+            await tab.size(width, height)
+            await js("$('schedOpen').click()")
+            await wait_for("document.querySelectorAll('.studyStep').length === 2")
+            assert await js("$('plan').scrollWidth <= $('plan').clientWidth && $('plan').innerText.includes('10분')")
+            await js(f"document.querySelectorAll('.studyStep')[{index}].click()")
+            await wait_for(f"$('side').hidden && board.scene === {scene} && board.data?.concept.id === 'tool-calling'")
+        await tab.size(1440, 900)
         await js("setRoom('')")
         await wait_for("!!document.querySelector('[data-example]')")
         await js("document.querySelector('[data-example]').click()")

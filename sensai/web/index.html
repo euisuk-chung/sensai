@@ -460,6 +460,9 @@
     #today b { display:none; }
   }
   @media (prefers-reduced-motion: reduce) { .card, .msg, .write > *, .dg .st { animation:none; } }
+.studyStep {display:grid; grid-template-columns:3.3em 1fr; gap:4px 10px; width:100%; height:auto; white-space:normal; text-align:left; padding:12px; margin-top:10px; align-items:baseline; line-height:1.5; overflow-wrap:anywhere}
+.studyStep b {grid-row:1/4; text-align:center}
+.studyStep span {grid-column:2}
 </style>
 </head>
 <body data-tab="home" data-board="on">
@@ -775,7 +778,10 @@ async function refresh() {
   draw("meRows", [["호칭", s.profile.honorific], ["수준", s.profile.level], ["설명 방식", s.profile.explanation_style], ["하루", (s.profile.daily_minutes ?? "?") + "분"], ["목표", s.profile.goal], ["선생님", s.persona.name]]
     .map(([k, v]) => `<div><span>${k}</span><span>${esc(v ?? "없음")}</span></div>`).join(""));
   $("planTitle").textContent = s.plan && s.plan.date !== s.today ? "최근 수업 계획" : "오늘의 수업";
-  draw("plan", s.plan ? `<div class="dim small">${esc(s.plan.date)}${s.plan.minutes ? ` · <b>총 ${s.plan.minutes}분</b>` : ""}</div>` + md(s.plan.body) : '<span class="dim">설정에서 하루 공부 시간이나 목표를 바꾸면 수업 계획을 준비합니다.</span>');
+  draw("plan", s.plan ? `<div class="dim small">${esc(s.plan.date)}${s.plan.minutes ? ` · <b>총 ${s.plan.minutes}분</b>` : ""}</div>` + (Array.isArray(s.plan.steps) && s.plan.steps.length ? s.plan.steps.map((step,i) =>
+      `<button class="studyStep" onclick="studyStep(${i})" ${titles[step.concept] ? "" : "disabled"}>
+        <b>${esc(String(step.minutes))}분</b><strong>${esc(step.title)}</strong>
+        <span>${esc(step.task)}</span><span class="small dim">${titles[step.concept] ? (SCENES[step.scene] || "설명")+" 열기 →" : "개념을 찾을 수 없어요"}</span></button>`).join("") : md(s.plan.body)) : '<span class="dim">설정에서 하루 공부 시간이나 목표를 바꾸면 수업 계획을 준비합니다.</span>');
   const nowId = s.board ? s.board.concept.id : "";
   $("roomFree").classList.toggle("on", room === "");
   draw("concepts", s.concepts.length ? s.concepts.map(c => `<div class="toc ${c.id === room ? "on" : ""}" title="이 개념의 칠판과 대화방을 연다" onclick="setRoom('${esc(c.id)}')">
@@ -1041,7 +1047,7 @@ function sceneHtml(b, scene) {
   const p = b.practice;
   const history = b.previous_answers.length ? `<details id="history"><summary>이전 답안과 해설 · 최근 ${b.previous_answers.length}개</summary>` +
     b.previous_answers.map((q, i) => questionHtml(q, i)).join("") + "</details>" : "";
-  const notice = b.practice_incomplete ? '<p class="dim small">일부 문항을 확인하지 못했습니다. 질문·정답·해설이 모두 있는 문항만 표시합니다.</p>' : "";
+  const notice = b.practice_incomplete ? '<p class="dim small">문항과 근거를 다시 검수해야 해요. 새 문제를 요청해 주세요.</p>' : "";
   if (!p) return history + notice + '<span class="dim">지금 풀 수 있는 문제가 없습니다. 설명을 다시 요청하거나 이전 답안을 확인하세요.</span>';
   const core = p.questions.filter(q => !q.optional);
   return history + notice + `<div class="small dim" style="margin-bottom:8px">${core.filter(q => q.attempt).length} / ${core.length}문제 제출</div>` +
@@ -1103,6 +1109,14 @@ function boardDraw(s) {
   inkFit();
 }
 function setScene(i) { board.scene = Math.max(0, Math.min(SCENES.length - 1, i)); $("boardScroll").scrollTop = 0; if (board.data) boardDraw(lastState); }
+function studyStep(index) {
+  const step = lastState?.plan?.steps?.[index];
+  if (!step || !lastState.concepts.some(c => c.id === step.concept)) return;
+  if (!$("side").hidden) sideOpen($("side").dataset.tab);
+  openBoard(step.concept);
+  setScene([0,1,3].includes(step.scene) ? step.scene : 0);
+  $("scenes").children[board.scene]?.focus();
+}
 function openBoard(concept) {
   if (document.body.classList.contains("library")) toggleLibrary(false);
   if (concept) { board.concept = concept; board.scene = 0; switchRoom(concept); $("boardScroll").scrollTop = 0; }

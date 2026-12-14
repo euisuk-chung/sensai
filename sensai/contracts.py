@@ -1,6 +1,6 @@
 """결과물 계약: 종류마다 있어야 하는 구성과, 코드가 써넣는 기록 블록.
 
-계약은 구성만 본다(제목, 문항 수, 시간의 합, 지난 설명과 글자 그대로 같은지). 내용이 옳은지는 보지 않는다.
+제목·문항 수·시간·중복과 직접적인 서술 충돌을 검사한다. 근거 검수는 lesson_review에서 한다.
 틀과 검사를 한곳에 두어 서로 어긋나지 않게 한다. 분야의 지식은 없다.
 """
 
@@ -196,8 +196,11 @@ def check(kind: str, body: str, ctx: dict[str, Any]) -> list[str]:
         items = questions(body)
         if len(items) < MIN_QUESTIONS:
             missing.append(f"문항이 {len(items)}개다. '## 문제 1'처럼 제목을 단 문항이 {MIN_QUESTIONS}개 이상 있어야 한다")
+        from sensai.lesson_review import conflict
         for item in items:
             title = item["title"]
+            if conflict(item["answer"], item["explanation"]):
+                missing.append(f"'{title}'의 정답이 해설과 모순된다. 원문을 다시 읽고 바로잡는다")
             if not item["question"]:
                 missing.append(f"'{title}'에 질문이 없다. 제목 아래에 묻는 문장을 먼저 적는다")
             if _same_text(item["question"], ctx.get("answered_question") or ""):
@@ -219,6 +222,8 @@ def check(kind: str, body: str, ctx: dict[str, Any]) -> list[str]:
         if not items:
             missing.append("'- [N분] 개념 — 할 일' 형식의 항목이 없다")
         total = sum(int(n) for n, _ in items)
+        if any(int(n) < 1 for n, _ in items):
+            missing.append("각 활동에 최소 1분을 배정한다")
         if minutes is not None and total > int(minutes):
             missing.append(f"배정한 시간의 합이 {total}분으로 가능한 시간 {minutes}분을 넘는다")
         tasks = [" ".join(rest.split()) for _, rest in items]
@@ -250,3 +255,35 @@ def strip_record(body: str) -> str:
     if start != -1 and end != -1:
         body = body[:start] + body[end + len(RECORD_CLOSE) :]
     return body.strip()
+
+
+def study_steps(body, agenda, available):
+    """선택된 개념과 시간을 유지하며 같은 개념의 블록을 복습과 적용으로 나눈다."""
+    totals = {}
+    for minutes, row in _PLAN_ITEM.findall(body):
+        topic = next((a for a in agenda if a["title"] in row or a["id"] in row), None)
+        if not topic:
+            return []
+        cid = topic["id"]
+        totals[cid] = totals.get(cid, 0) + int(minutes)
+    steps = []
+    for cid, n in totals.items():
+        title = next(a["title"] for a in agenda if a["id"] == cid)
+        scenes = available(cid)
+        actions = []
+        if "practice" in scenes and n == 1:
+            actions.append((1, 3, "문제 하나에 답하고 해설과 차이 한 가지 찾기"))
+        else:
+            first = n // 2 if n > 1 else n
+            if "diagram" in scenes:
+                actions.append((first, 1, "도식에서 두 단계를 골라 앞뒤 관계를 한 문장으로 설명하기"))
+            else:
+                actions.append((first, 0, "개념 노트를 읽고 핵심을 내 말로 한 문장으로 요약하기"))
+            if n > first:
+                if "practice" in scenes:
+                    actions.append((n-first, 3, "문제 하나를 풀고 해설을 보며 답의 근거 한 가지 짚기"))
+                else:
+                    actions.append((n-first, 0, "새로운 예를 하나 들고 원문에서 맞는 근거 한 줄 찾기"))
+        for duration, scene, task in actions:
+            steps.append(dict(concept=cid, title=title, minutes=duration, scene=scene, task=task))
+    return steps

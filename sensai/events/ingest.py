@@ -175,6 +175,9 @@ def ingest(event: Event, ws: Workspace, store: Store) -> Verdict:
             if fixed or added:
                 concept.save()
         practices = [r["path"] for r in store.active_outputs("practice", concept_id)]
+        affected = [p for p in practices if target["id"] in (store.get_meta("targets:v1:" + p) or [])]
+        if affected:
+            practices = affected
         if not practices:
             return hold(
                 f"기록을 정정했다({old_result} → {new_result}, 오개념 {fixed}건 정정됨, {added}건 새로 기록). "
@@ -187,9 +190,10 @@ def ingest(event: Event, ws: Workspace, store: Store) -> Verdict:
             facts=[
                 f"정정 대상 {target['id']}: {old_result} → {new_result}",
                 f"개념 노트의 오개념 {fixed}건을 '정정됨'으로 바꿨다. 새로 기록한 오개념: {added}건.",
-                f"정정 전 기록을 바탕으로 만든 연습: {', '.join(practices)}",
+                f"검토할 연습: {', '.join(practices)}",
+                *(["정정 대상 ID가 이 연습의 출제 근거에 포함되어 있다. 해설 자체가 맞더라도 다시 출제한다."] if affected else []),
             ],
-            context={"practices": practices},
+            context={"practices": practices, "affected_practices": affected},
         )
 
     if event.type == "profile_changed":

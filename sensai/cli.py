@@ -104,6 +104,8 @@ def run(event: Event, args) -> None:
 
 
 def show(record: dict[str, Any], ws: Workspace) -> None:
+    if recap := record.get("recall"):
+        print(recap["quote"], "·", recap["path"])
     event_id = record["event"]["id"]
     who = "모델" if record["decided_by"] == "model" else f"코드({record['decided_by'].split(':', 1)[1]})"
     print(f"\n{event_id} · {report.ACTION[record['action']]} · {who} · {record['seconds']}초")

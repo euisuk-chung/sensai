@@ -33,6 +33,7 @@ class FakeExecutor:
 
 
 def fake_pipeline(monkeypatch, ws):
+    monkeypatch.setattr(pipeline.lesson_review, "inspect", lambda *_: ([], "fake"))
     decision = Decision(action="act", reason="다시 물었다", explanation_level="입문",
                         evidence=[Evidence(path="/profile/profile.yaml", quote="level: 전공자")])
     monkeypatch.setattr(pipeline, "_judge", lambda *a: (decision, {"attempts": [{"model_calls": 1, "verified_evidence": []}], "verified": True}))
@@ -65,3 +66,47 @@ def test_rejecting_later_leaves_the_calendar_alone(ws, store, monkeypatch):
     done = pipeline.resume("e1", ["reject"], ws, store, lambda _e, _r: None)
     assert done["action"] == "act" and not has_entries(ws.calendar_file)
     assert store.rejected("update_calendar", "tool-calling:2026-12-09")
+
+
+def test_conflicting_after_rewrite_is_replaced_and_checked(ws, store, monkeypatch):
+    from sensai import lesson_review
+
+    fake_pipeline(monkeypatch, ws)
+    original = FakeExecutor.invoke
+
+    def broken(self, payload, config=None):
+        result = original(self, payload, config)
+        path = ws.resolve(self.book.outputs["practice"])
+        path.write_text("\n".join(f"## 문제 {i}\n누가 실행하나요?\n**정답**: 모델이 도구를 직접 실행합니다.\n"
+                                  "**해설**: 모델은 도구를 직접 실행하지 않습니다." for i in range(1, 4)))
+        return result
+
+    monkeypatch.setattr(FakeExecutor, "invoke", broken)
+    q = event("retry", "question", concept="tool-calling", text="다시 설명해 줘")
+    result = pipeline.process(q, ws, store, lambda _e, requests: ["reject"] * len(requests))
+    execution = result["execution"]
+    assert execution["practice_review"]["replaced"] == [1, 2, 3]
+    path = next(p for p in execution["outputs"] if "/practice/" in p)
+    body = knowledge.read_note(ws.resolve(path))[1]
+    assert len(lesson_review.approved(ws, store, path, "tool-calling", body)) == 3
+
+
+def test_model_error_cannot_publish_template_or_change_level(ws, store, monkeypatch):
+    fake_pipeline(monkeypatch, ws)
+    original = FakeExecutor.invoke
+
+    def incomplete(self, payload, config=None):
+        result = original(self, payload, config)
+        if isinstance(payload, Command):
+            ws.resolve(self.book.outputs["research"]).write_text(contracts.template("research", {"level": "입문"}))
+            raise ValueError("invalid model response")
+        return result
+
+    monkeypatch.setattr(FakeExecutor, "invoke", incomplete)
+    q = event("broken", "question", concept="tool-calling", text="다시 설명해 줘")
+    result = pipeline.process(q, ws, store, lambda _e, requests: ["reject"] * len(requests))
+    execution = result["execution"]
+    assert not execution["complete"] and execution["error"]
+    assert any("/research/" in p for p in execution["missing"])
+    assert not any("/research/" in p for p in execution["outputs"])
+    assert knowledge.find_concept(ws, "tool-calling").meta["last_level"] == "전공자"

@@ -150,7 +150,7 @@ class Playbook:
             )
             steps.append(
                 self._write_step("plan", "오늘의 수업", ctx)
-                + f"\n    가능한 시간은 {ctx['minutes']}분이다. N분의 합이 {ctx['minutes']}분을 넘지 않게 한다."
+                + f"\n    가능한 시간은 {ctx['minutes']}분이다. N분의 합이 {ctx['minutes']}분을 넘지 않게 한다. 오답 기록은 복사하지 말고 학습자가 수행할 행동과 완료 조건을 적는다."
                 + "\n    다룰 수 있는 개념은 아래가 전부다. 여기 없는 것은 넣지 않는다.\n" + listing
             )
         if self.calendar:
@@ -196,7 +196,7 @@ def _examiner(cpath: str, practice: str, targets: list[str], corrected: bool = F
         f"1. read_file로 {cpath} 를 읽는다.\n"
         f"2. read_file로 {skills.path(skills.for_examiner(bool(targets)))} 를 읽는다. 문제를 내는 방법이다. 이 절차를 따른다.\n"
         f"3. {aim}\n"
-        "잘못된 답을 질문에 넣고 어떤 오개념인지 맞히게 하지 않는다. 학생이 한 행동이나 원리를 직접 설명하도록 묻는다. "
+        "첫 질문은 구체적인 사례에서 실제로 누가 무엇을 하는지 묻는다. 오해를 가정한 질문, 틀린 생각을 답으로 쓰는 문항, 같은 질문의 단순 변형은 금지한다. 정답과 해설의 주체와 사실이 개념 노트와 일치해야 한다. 잘못된 답을 질문에 넣고 어떤 오개념인지 맞히게 하지 않는다. 학생이 한 행동이나 원리를 직접 설명하도록 묻는다. "
         "답을 쓰기 전에 정답이 질문 자체에 드러나지 않는지, 묻는 내용에 정답이 직접 답하는지 확인한다.\n"
         f"4. write_file로 {practice} 에 아래 틀 그대로 문제 {contracts.MIN_QUESTIONS}개를 쓴다. "
         "문제마다 정답과 해설이 있어야 한다. 질문과 해설은 선생님이 학생에게 말하듯 해요체로 쓴다(~일까요?, ~이에요).\n"

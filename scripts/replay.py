@@ -1,6 +1,6 @@
 """예제 이벤트 재생기.
 
-예제 작업 공간을 복사하고 이벤트를 차례로 넣는다. 기대 판단 파일이 있으면 결과와 비교한다.
+예제 작업 공간을 복사하고 이벤트를 차례로 넣는다. 필수 기대 판단 파일을 읽어 결과와 비교한다.
 
   uv run python scripts/replay.py                         # examples/demo, evals/demo.yaml
   uv run python scripts/replay.py --only evt-0001         # 일부만(앞의 이벤트에 기대는 장면은 달라진다)
@@ -51,11 +51,29 @@ def check(expect: dict, record: dict, ws: Workspace, store: Store) -> list[str]:
 
     for key, expected in expect.items():
         if key == "event":
-            continue
+            want(key, record["event"]["id"], expected)
+        elif key == "reviewed":
+            from sensai import lesson_review
+            practice = next((p for p in outputs if "/practice/" in p), None)
+            row = store.output(practice) if practice else None
+            file = ws.resolve(practice) if row else None
+            checked = file and file.is_file() and lesson_review.approved(
+                ws, store, practice, row["concept"], knowledge.read_note(file)[1])
+            want(key, bool(checked and execution.get("practice_review", {}).get("passed")), expected)
+        elif key == "recall":
+            item = record.get("recall", {})
+            source = ws.resolve(item["path"]) if item.get("path") else None
+            want(key, bool(source and source.is_file() and item.get("quote") and item["quote"] in source.read_text()), expected)
+        elif key == "plan_minutes":
+            steps = execution.get("steps", [])
+            want(key, sum(t["minutes"] for t in steps), expected)
+            if not steps or not all(t.get("task") and t.get("concept") and t["minutes"] > 0 for t in steps):
+                failed.append("실행 가능한 학습 과제가 없다")
         elif key in ("action", "decided_by", "model_calls"):
             want(key, record.get(key), expected)
         elif key == "level_not":
-            if decision.get("explanation_level") == expected:
+            level = record["judgment"].get("level_adjusted", {}).get("used") or decision.get("explanation_level")
+            if not level or level == expected:
                 failed.append(f"설명 수준이 그대로다: {expected}")
         elif key == "outputs":
             want("outputs", len(outputs), expected)
@@ -95,7 +113,12 @@ def main() -> None:
     parser.add_argument("--profile", help="예제 프로필에 덮어쓸 값이 든 YAML. 같은 이벤트를 다른 사용자로 재생한다")
     args = parser.parse_args()
 
-    totals = [run_once(args) for _ in range(args.runs)]
+    if args.runs < 1:
+        parser.error("반복 횟수는 1 이상이어야 합니다")
+    try:
+        totals = [run_once(args) for _ in range(args.runs)]
+    except (ValueError, FileNotFoundError, yaml.YAMLError) as error:
+        parser.error(str(error))
     if args.runs > 1:
         print(f"\n반복 {args.runs}회 · 전부 일치한 재생 {sum(t['passed'] == t['events'] for t in totals)}회")
         print("| # | 이벤트 | 일치 | 평균 시간 |\n| --- | --- | --- | ---: |")
@@ -111,8 +134,25 @@ def main() -> None:
     sys.exit(0 if all(t["passed"] == t["events"] for t in totals) else 1)
 
 
+def validated_events(example, expect, only):
+    events = load_events(example / "events.yaml")
+    expects = yaml.safe_load(Path(expect).read_text(encoding="utf-8"))
+    if not events or not isinstance(expects, list) or len(expects) != len(events):
+        raise ValueError("이벤트와 기대값이 비었거나 개수가 다릅니다")
+    for i, ((event, _), row) in enumerate(zip(events, expects), 1):
+        if not isinstance(row, dict) or row.get("event") != event.id or row.get("action") not in {"act", "hold", "wait"}:
+            raise ValueError(f"{i}번의 기대값 ID, 순서 또는 행동이 잘못되었습니다")
+    if only is not None:
+        if not only or set(only) - {e.id for e, _ in events}:
+            raise ValueError("--only에 유효한 이벤트 ID를 지정하세요")
+        keep = [i for i, (e, _) in enumerate(events) if e.id in only]
+        return [events[i] for i in keep], [expects[i] for i in keep]
+    return events, expects
+
+
 def run_once(args) -> dict:
     example = Path(args.example)
+    events, expects = validated_events(example, args.expect, args.only)
     settings = load_settings()
     out = ROOT / "runs" / "replay" / f"{datetime.now():%Y%m%d-%H%M%S}-{settings.preset}"
     shutil.copytree(example, out / "workspace", ignore=shutil.ignore_patterns("events.yaml", "history.yaml", "README.md", "revisions", "profiles"))
@@ -125,13 +165,6 @@ def run_once(args) -> dict:
     for past, _ in load_events(example / "history.yaml") if (example / "history.yaml").exists() else []:
         store.add_event(past, None, "acted", "재생 전에 처리된 기록")
 
-    events = load_events(example / "events.yaml")
-    expects = yaml.safe_load(Path(args.expect).read_text(encoding="utf-8")) if Path(args.expect).exists() else []
-    if args.only:
-        keep = [i for i, (e, _) in enumerate(events) if e.id in args.only]
-        events = [events[i] for i in keep]
-        expects = [expects[i] for i in keep if i < len(expects)]
-
     print(f"프리셋 {settings.preset} · 작업 공간 {ws.root}", flush=True)
     passed = 0
     summary = []
@@ -140,7 +173,7 @@ def run_once(args) -> dict:
             shutil.copyfile(example / replay["copy"]["from"], ws.root / replay["copy"]["to"])
         answer = replay.get("approval", "reject")  # 답이 적혀 있지 않으면 거절한다
         record = process(event, ws, store, approver=lambda _e, reqs, a=answer: [a] * len(reqs))
-        failed = check(expects[i], record, ws, store) if i < len(expects) else []
+        failed = check(expects[i], record, ws, store)
         passed += not failed
         tokens = record.get("tokens", {})
         t_in, t_out = (sum(u[k] for u in tokens.values()) for k in ("input", "output"))

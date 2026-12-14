@@ -3,7 +3,7 @@
 import shutil
 import time
 
-from conftest import EXAMPLE, with_practice
+from conftest import EXAMPLE, register_fixture, with_practice
 
 from sensai.server import App
 
@@ -384,6 +384,7 @@ def test_previous_answers_are_scoped_and_unsolved_answers_stay_hidden(tmp_path):
     shutil.copyfile(app.ws.resolve(path), app.ws.resolve(new))
     store = app.store()
     store.add_output(new, "evt-y", "practice", "tool-calling")
+    register_fixture(app, new)
     store.supersede(path, new)
     board = app.board("tool-calling")
     assert board["practice"]["path"] == new
@@ -445,7 +446,33 @@ def test_similar_practice_is_optional_without_renumbering_or_leaking_answers(tmp
                  "실제 함수 실행의 책임은 누구에게 있나요?"]
     file.write_text("".join(f"## 문제 {i}\n{q}\n**정답**: 앱\n**해설**: 앱이 실행합니다.\n"
                             for i, q in enumerate(questions, 1)))
+    register_fixture(app, path)
     items = app.board()["practice"]["questions"]
     assert [q["n"] for q in items if not q.get("optional")] == [1, 3]
     assert all("answer" not in q and "explanation" not in q for q in items)
     assert app._question(path, 2)[1]["question"] == questions[1]
+
+
+def test_source_changed_during_grading(tmp_path, monkeypatch):
+    from sensai import grading
+
+    app, path = with_practice(tmp_path)
+
+    def replace_source(*args):
+        app.ws.resolve("/sources/tool-calling-notes.md").write_text("근거가 바뀌었습니다.")
+        return grading.Grade(grading.RIGHT, "code")
+
+    monkeypatch.setattr(grading, "grade", replace_source)
+    assert app.solve(path, 1, "애플리케이션") is None
+    wait_idle(app)
+    assert not app.attempts and not app.state()["records"]
+
+
+def test_false_positive_model_cannot_override_source_negation(tmp_path, monkeypatch):
+    from sensai import grading
+
+    app, path = with_practice(tmp_path)
+    monkeypatch.setattr(grading, "grade", lambda *_: grading.Grade(grading.RIGHT, "model", "같은 뜻"))
+    assert app.solve(path, 1, "모델이 함수를 직접 실행해서 결과를 가져와요.") is None
+    wait_idle(app)
+    assert app.attempts[-1]["result"] == grading.UNGRADED and not app.state()["records"]

@@ -19,7 +19,7 @@ from langchain_core.callbacks import get_usage_metadata_callback
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from sensai import contracts, knowledge, runlog, skills
+from sensai import contracts, knowledge, lesson_review, runlog, skills
 from sensai.agents import playbooks
 from sensai.agents.butler import build_executor, build_judge
 from sensai.events import Event, Store, ingest
@@ -122,6 +122,11 @@ def process(event: Event, ws: Workspace, store: Store, approver: Approver) -> di
             record["judgment"]["level_adjusted"] = {"model": decision.explanation_level, "used": fixed, "by": "code"}
             decision.explanation_level = fixed
         if decision.action == "hold":
+            if event.type == "question" and event.concept:
+                concept = knowledge.find_concept(ws, event.concept)
+                excerpt = lesson_review.recall(concept, event.text or "")
+                if excerpt and ws.virtual(concept.path) in record["judgment"]["attempts"][-1].get("read", []):
+                    record["recall"] = {"path": ws.virtual(concept.path), "quote": excerpt}
             record["tokens"] = runlog.usage_totals(usage.usage_metadata)
             return finish("hold", decision.reason, "model")
 
@@ -211,6 +216,10 @@ def _judge(event, verdict, book, ws) -> tuple[Decision | None, dict[str, Any]]:
         attempt["decision"] = decision.model_dump()
         check = verify(decision, ws, runlog.read_paths(messages), book.read)
         attempt["verified_evidence"] = check.verified
+        if check.ok and decision.action == "hold" and verdict.context.get("affected_practices"):
+            attempt["problems"] = ["정정한 오답을 출제 근거로 사용한 연습이 있습니다. 해설 자체가 맞더라도 다시 출제해야 합니다."]
+            feedback = attempt["problems"][0] + REREAD
+            continue
         if check.ok:
             return decision, {"attempts": attempts, "verified": True}
         attempt["problems"] = check.problems
@@ -329,6 +338,43 @@ def _execute(event, decision, verified, book, ws, store, approver, out, answered
 
     # 결과물은 코드가 확인한다: 정해 둔 경로에 생겼는가, 계약을 지켰는가. 그리고 사실을 써넣는다.
     problems = _inspect(book, ws, ctx)
+    note = book.outputs.get("research")
+    if note in problems and (real := ws.resolve(note)) and real.is_file():
+        body = contracts.strip_record(knowledge.read_note(real)[1])
+        sources = lesson_review.passages(ws, knowledge.find_concept(ws, book.concept))
+        repaired = lesson_review.recover_diagram(body, sources, ctx)
+        if repaired:
+            body, out["diagram_recovery"] = repaired
+            real.write_text(body, encoding="utf-8")
+            problems.pop(note)
+    if note and note not in problems and ctx.get("level") == "ELI5":
+        real = ws.resolve(note)
+        body = contracts.strip_record(knowledge.read_note(real)[1])
+        anchored = lesson_review.anchor_analogy(body, knowledge.find_concept(ws, book.concept), ctx, out)
+        if anchored:
+            revised, quote = anchored
+            if errors := contracts.check("research", revised, ctx):
+                problems[note] = errors
+            else:
+                real.write_text(revised, encoding="utf-8")
+                out["analogy_source"] = quote
+        elif not out.get("analogy_review", {}).get("passed"):
+            problems[note] = ["비유 검수 실패 및 대체 원문 부족"]
+    practice = book.outputs.get("practice")
+    # 구성 재작성 뒤에도 남은 충돌은 검수 단계에서 원문 문항으로 교체한다.
+    if practice and (real := ws.resolve(practice)) and (real.is_file() or not real.exists()):
+        body = contracts.clean("practice", contracts.strip_record(knowledge.read_note(real)[1]), ctx) if real.is_file() else ""
+        checked = lesson_review.review(ws, knowledge.find_concept(ws, book.concept), body, ctx, out)
+        if checked is None:
+            problems[practice] = ["문항 검수 실패. 원문과 대조할 수 없어 게시하지 않음"]
+        else:
+            real.parent.mkdir(exist_ok=True, parents=True)
+            real.write_text(checked, encoding="utf-8")
+            problems.pop(practice, None)
+            if out["practice_review"].get("recovery") and set(book.outputs) == {"practice"} and not book.calendar:
+                out["message"] = "출제 초안이 완성되지 않아 원문으로 확인 문제를 다시 만들었어요."
+                if "error" in out:
+                    out["recovered_error"] = out.pop("error")
     out["outputs"], out["missing"] = [], []
     for kind, path in book.outputs.items():
         real = ws.resolve(path)
@@ -336,6 +382,9 @@ def _execute(event, decision, verified, book, ws, store, approver, out, answered
             out["missing"].append(path)
             continue
         passed = path not in problems
+        if kind in ("practice", "plan", "research", "summary") and not passed:
+            out["missing"].append(path)
+            continue
         if kind == "concept":
             meta = {"id": book.concept, "title": book.extra.get("title", book.concept), "mastery": "익히는 중",
                     "last_level": decision.explanation_level, "questions": 1,
@@ -346,8 +395,41 @@ def _execute(event, decision, verified, book, ws, store, approver, out, answered
             meta = {"kind": kind, "event": event.id, "concept": book.concept, "level": decision.explanation_level,
                     "date": event.date, "contract": "통과" if passed else "미완"}
             _, body = knowledge.read_note(real)
+            if kind == "research" and out.get("analogy_review", {}).get("hide_diagram"):
+                meta["hide_diagram"] = True
+                body = re.sub(r"(?ms)^## 도식[ \t]*\n.*?(?=^## |\Z)", "", body)
+                real.write_text(body, encoding="utf-8")
+            if kind == "plan":
+                def available(cid):
+                    scenes = set()
+                    research = store.active_outputs("research", cid)
+                    practice_rows = store.active_outputs("practice", cid)
+                    if research:
+                        f = ws.resolve(research[-1]["path"])
+                        if f and f.is_file() and "## 도식" in knowledge.read_note(f)[1]:
+                            scenes.add("diagram")
+                    if practice_rows:
+                        ref = practice_rows[-1]["path"]
+                        f = ws.resolve(ref)
+                        if f and f.is_file() and lesson_review.approved(ws, store, ref, cid, knowledge.read_note(f)[1]):
+                            scenes.add("practice")
+                    return scenes
+                steps = contracts.study_steps(contracts.strip_record(body), ctx["agenda"], available)
+                if not steps:
+                    problems[path] = ["학습 과제를 개념에 연결하지 못했습니다"]
+                    out["missing"].append(path)
+                    continue
+                meta["steps"] = steps
+                body = "## 순서\n" + "\n".join(f"- [{a['minutes']}분] {a['title']} — {a['task']}" for a in steps)
+                real.write_text(body, encoding="utf-8")
+                out["steps"] = steps
             lines = _record_lines(kind, event, decision, verified, book, profile, contracts.strip_record(body))
             knowledge.finalize(real, meta, contracts.record_block(lines), body_filter=lambda b: contracts.clean(kind, b, ctx))
+        if kind == "practice":
+            store.set_meta("review:v1:" + path, out["practice_review"]["digest"])
+            concept = knowledge.find_concept(ws, book.concept)
+            if concept:
+                store.set_meta("targets:v1:" + path, [m["event"] for m in concept.valid_misconceptions if m.get("event")])
         store.add_output(path, event.id, kind, book.concept)
         out["outputs"].append(path)
     out["contract"] = {"passed": not problems, "missing": problems, "rewrites": rewrites}

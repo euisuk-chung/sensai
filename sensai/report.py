@@ -79,13 +79,23 @@ def render(records: list[dict[str, Any]], title: str = "실행 기록") -> str:
         adjusted = r.get("judgment", {}).get("level_adjusted")
         if adjusted:
             lines.append(f"- **설명 수준 조정(코드)**: 모델은 {adjusted['model']}을 골랐지만 기록과 사용자의 요청으로 정해지는 수준이 {adjusted['used']}라서 {adjusted['used']}로 바꿨다")
+        if recap := r.get("recall"):
+            lines.append(f"- **기존 노트에서 답변** {recap['quote']} (근거 `{recap['path']}`)")
         x = r.get("execution")
+        if review := (x or {}).get("practice_review"):
+            status = "통과" if review["passed"] else "게시 보류"
+            lines.append(f"- **문항 검수** {status} · 원문 빈칸으로 다시 낸 문항 {review['replaced'] or '없음'}")
+            for item in review["items"]:
+                if item.get("quote"):
+                    lines.append(f"  - {item['number']}번 근거 `{item['path']}` · {item['quote']}")
         if x:
             lines.append(f"- **실행** ({', '.join(f'{k}: {v}' for k, v in x['models'].items())})")
             lines.append(f"  - 도구 호출: {_calls(x.get('tool_calls', []))}")
             for a in x.get("approvals", []):
                 answer = "승인" if a["human"] == "approve" else "거절"
                 lines.append(f"  - 승인 요청: `{a['tool']}` {json.dumps(a['args'], ensure_ascii=False)} → 사용자 **{answer}**")
+            if x.get("recovered_error"):
+                lines.append("  - 출제 중 오류가 있어 원문으로 연습 전체를 복원했습니다. 중단된 호출은 집계에서 누락될 수 있습니다.")
             if x.get("skipped"):
                 lines.append(f"  - 올리지 않은 제안: {x['skipped']}")
             for path in x.get("outputs", []):

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from sensai import commands, contracts, grading, knowledge, llm_settings, memory, report, soul, websearch
+from sensai import commands, contracts, grading, knowledge, lesson_review, llm_settings, memory, report, soul, websearch
 from sensai.events import Event, Store
 from sensai.models import load_settings
 from sensai.workspace import Workspace
@@ -193,6 +193,8 @@ class App:
         call = f"{name}, " if name else ""
         if record["action"] == "wait":
             return f"{call}하나 정해 줄 게 있어요. 뜨는 창에서 골라 주세요."
+        if recap := record.get("recall"):
+            return f"{call}{recap['quote']}\n\n근거 · {recap['path']}\n새 수업이나 일정은 추가하지 않았어요."
         by = record["decided_by"]
         if by.startswith("code:"):
             said = SAID_BY_RULE.get(by.split(":", 1)[1])
@@ -202,8 +204,15 @@ class App:
         if record["action"] == "hold":
             return f"이번에는 새로 만들지 않을게요. {reason}"
         execution = record.get("execution", {})
+        if execution.get("practice_review", {}).get("passed") is False or any("/practice/" in p for p in execution.get("missing", [])):
+            return "문제와 정답의 근거를 확인할 수 없어 새 문제는 게시하지 않았어요. 원문을 확인하고 다시 요청해 주세요."
         if execution.get("error") and not execution.get("outputs"):
             return "수업을 준비하지 못했어요. 설정에서 모델 연결을 확인하고 다시 시도해 주세요. 자세한 이유는 기록에 남겼어요."
+        if any("/research/" in p for p in execution.get("missing", [])):
+            note = "새 설명을 완성하지 못해 게시하지 않았어요."
+            if any("/practice/" in p for p in execution.get("outputs", [])):
+                note += " 검수를 마친 새 문제는 칠판에서 풀 수 있어요."
+            return note + " 설명은 잠시 후 다시 요청해 주세요."
         parts = [execution.get("message") or ("준비했어요." if execution.get("outputs") else "결과물을 만들지 못했어요.")]
         shown = next((p for p in execution.get("outputs", []) if "/research/" in p or "/_plans/" in p), None)
         if shown is None:
@@ -527,7 +536,7 @@ class App:
         }
         notes = store.active_outputs("research", concept.id)
         real = self.ws.resolve(notes[-1]["path"]) if notes else None
-        if real and real.is_file():
+        if real and real.is_file() and knowledge.read_note(real)[0].get("contract") != "미완":
             meta, raw = knowledge.read_note(real)
             parts = dict(contracts.sections(contracts.strip_record(raw)))
             find = lambda key: next((text for title, text in parts.items() if key in title), "")  # noqa: E731
@@ -546,9 +555,10 @@ class App:
         if real and real.is_file():
             path, questions = sets[-1]["path"], []
             meta, body = knowledge.read_note(real)
-            out["practice_incomplete"] = meta.get("contract") == "미완"
+            items = lesson_review.approved(self.ws, store, path, concept.id, body)
+            out["practice_incomplete"] = not items or meta.get("contract") == "미완"
             seen_feedback: dict[tuple[str, str], list[str]] = {}
-            for n, q in enumerate(contracts.questions(body), 1):
+            for n, q in enumerate(items, 1):
                 tried = self._attempt(path, n)
                 if not all(q[k] for k in ("question", "answer", "explanation")):
                     out["practice_incomplete"] = True
@@ -582,7 +592,7 @@ class App:
                 if not row or row["kind"] != "practice" or row["concept"] != concept.id or row["status"] == "cancelled":
                     continue
                 file = self.ws.resolve(path)
-                previous[path] = contracts.questions(knowledge.read_note(file)[1]) if file and file.is_file() else []
+                previous[path] = lesson_review.approved(self.ws, store, path, concept.id, knowledge.read_note(file)[1]) if file and file.is_file() else []
             if 1 <= n <= len(previous[path]):
                 out["previous_answers"].append({**previous[path][n - 1], "n": n, "attempt": tried})
             if len(out["previous_answers"]) >= 20:
@@ -593,7 +603,7 @@ class App:
         """문제 파일의 n번 문항과 그 개념. 등록된 결과물만 읽는다."""
         row = self.store().output(practice)
         real = self.ws.resolve(practice) if row and row["kind"] == "practice" and row["status"] != "cancelled" else None
-        questions = contracts.questions(knowledge.read_note(real)[1]) if real and real.is_file() else []
+        questions = lesson_review.approved(self.ws, self.store(), practice, row["concept"], knowledge.read_note(real)[1]) if real and real.is_file() else []
         return (row["concept"], questions[n - 1]) if 1 <= n <= len(questions) else None
 
     def _quiz_event(self, concept: str, practice: str, n: int, q: dict[str, str], answer: str, grade: grading.Grade) -> Event:
@@ -630,6 +640,13 @@ class App:
                 self.say("assistant", "문제가 변경되거나 취소되어 채점하지 않았어요.", concept=concept)
                 return None
             grade = grading.grade(self.ws, q["question"], q["answer"], q["explanation"], answer)
+            if grade.result == grading.RIGHT and grade.by == "model":
+                sources = lesson_review.passages(self.ws, knowledge.find_concept(self.ws, concept))
+                if any(lesson_review.conflict(answer, sentence) for _, sentence in sources):
+                    grade = grading.Grade(grading.UNGRADED, "code", "답이 원문의 부정문과 충돌할 수 있어요. 해설을 보고 직접 확인해 주세요.")
+            if self._question(practice, n) != found:
+                self.say("assistant", "채점 중 문제나 근거가 바뀌어 기록하지 않았어요.", concept=concept)
+                return None
             tried = {"practice": practice, "n": n, "answer": answer, "at": _now().isoformat(timespec="seconds"), **grade.as_dict()}
             event = None if grade.result == grading.UNGRADED else self._quiz_event(concept, practice, n, q, answer, grade)
             if event:
@@ -687,7 +704,7 @@ class App:
             meta, body = knowledge.read_note(self.ws.resolve(plans[-1]["path"]))
             agenda = contracts.strip_record(body)
             plan = {"path": plans[-1]["path"], "date": str(meta.get("date")), "body": agenda,
-                    "minutes": contracts.plan_minutes(agenda)}
+                    "minutes": contracts.plan_minutes(agenda), "steps": meta.get("steps", [])}
         calendar = []
         if self.ws.calendar_file.exists():
             text = self.ws.calendar_file.read_text(encoding="utf-8")
@@ -783,7 +800,15 @@ class App:
             return None
         if real.is_relative_to(self.ws.knowledge) and "practice" in real.relative_to(self.ws.knowledge).parts:
             lines = []
-            for n, q in enumerate(contracts.questions(knowledge.read_note(real)[1]), 1):
+            ref = self.ws.virtual(real)
+            store = self.store()
+            row = store.output(ref)
+            if not row or row["status"] == "cancelled" or row["kind"] != "practice":
+                return None
+            items = lesson_review.approved(self.ws, store, ref, row["concept"], knowledge.read_note(real)[1])
+            if not items:
+                return "검수가 필요해 이 문제는 열 수 없어요. 새 문제를 요청해 주세요."
+            for n, q in enumerate(items, 1):
                 lines.append(f"문제 {n}  {q['question']}")
                 if self._attempt(self.ws.virtual(real), n):
                     lines.extend([f"정답  {q['answer']}", f"해설  {q['explanation']}"])

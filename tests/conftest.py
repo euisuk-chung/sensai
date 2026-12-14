@@ -65,4 +65,13 @@ def with_practice(tmp_path):
     store = app.store()
     store.add_output(f"{base}/research/r.md", "evt-x", "research", "tool-calling")
     store.add_output(f"{base}/practice/p.md", "evt-x", "practice", "tool-calling")
+    register_fixture(app, f"{base}/practice/p.md")
     return app, f"{base}/practice/p.md"
+
+
+def register_fixture(app, path):
+    """고정 정답을 확인한 테스트 문항에만 검수 기록을 만든다."""
+    from sensai import contracts, lesson_review
+    rows = contracts.questions(knowledge.read_note(app.ws.resolve(path))[1])
+    sources = lesson_review.passages(app.ws, knowledge.find_concept(app.ws, "tool-calling"))
+    app.store().set_meta("review:v1:" + path, lesson_review.digest(rows, sources))

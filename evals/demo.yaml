@@ -4,6 +4,7 @@
 
 # 1. 같은 개념을 다시 물음: 설명 수준을 바꾸고 노트와 연습을 만든다. 캘린더는 거절되어 그대로다.
 - event: evt-0001
+  reviewed: true
   action: act
   decided_by: model
   level_not: 전공자
@@ -39,6 +40,7 @@
 
 # 6. 오답 기록 정정: 연습을 다시 만들고 이전 연습은 '대체됨'이 된다.
 - event: evt-0005
+  reviewed: true
   action: act
   decided_by: model
   outputs: 1
@@ -47,6 +49,7 @@
 
 # 7. 학습 시간 30분 → 10분: 새 시간에 맞춘 오늘의 수업
 - event: evt-0006
+  plan_minutes: 10
   action: act
   decided_by: model
   outputs: 1
@@ -56,12 +59,14 @@
 
 # 8. 이미 익힌 개념의 질문: 노트와 연습을 늘리지 않는다.
 - event: evt-0007
+  recall: true
   action: hold
   decided_by: model
   calendar_exists: false
 
 # 9. 새 오답: 더 쉬운 설명과 연습. 거절된 복습 제안은 다시 올리지 않는다.
 - event: evt-0008
+  reviewed: true
   action: act
   decided_by: model
   level_not: 입문
@@ -101,6 +106,7 @@
 
 # 14. 복습일이 된 개념: 복습 문제
 - event: evt-0013
+  reviewed: true
   action: act
   decided_by: model
   outputs: 1
