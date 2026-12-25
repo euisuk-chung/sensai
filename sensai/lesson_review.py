@@ -62,6 +62,8 @@ def check_analogy(body, source):
 mapping에 실제 주체별로 대응하는 등장인물과 행동을 적는다. 한 사람이 일을 안 한다고 했다가 한다고 하거나
 배역이 중간에 바뀌면 stable_roles=false. 첫 문장부터 끝까지 실제 정보 흐름과 원문의 주체·행동이
 일치하면 agrees_with_source=true. 비유 자체가 없거나 한계가 불명확하면 clear_limit=false.
+비유를 그대로 적용하면 학습자가 장소를 시점처럼 쓰거나 단위가 다른 값을 더하게 되는 등 구체적인 오답으로 이어질 때,
+그 차이를 수업에서 바로잡지 않았다면 clear_limit=false.
 의심이 들면 거짓이다. 흔한 오해로 명시한 내용은 정답으로 해석하지 않는다."""},
         {"role": "user", "content": json.dumps({"원문": source, "수업": body}, ensure_ascii=False)}])
     return report, spec.id
@@ -96,9 +98,14 @@ def anchor_analogy(body, concept, ctx, out):
                 return None
         except Exception as exc:
             audit["error"] = type(exc).__name__
-    paragraphs = [line.strip() for line in concept.body.splitlines()
-                  if 40 <= len(line.strip()) <= 320 and line.strip().endswith((".", "。"))
-                  and not line.lstrip().startswith(("#", "-", ">", "*"))]
+    # 독립된 예문이 여러 개인 노트도 조건과 예외를 자르지 않고 문단 전체를 인용한다.
+    paragraphs = []
+    for line in concept.body.splitlines():
+        paragraph = line.strip()
+        if (40 <= len(paragraph) <= 640 and paragraph.endswith((".", "。"))
+                and not paragraph.startswith(("#", "-", ">", "*", "<", "|", "`"))
+                and all(len(sentence) <= 320 for sentence in re.split(r"(?<=[.!?。])\s+", paragraph))):
+            paragraphs.append(paragraph)
     if not paragraphs:
         return None
     quote = max(paragraphs, key=lambda s: sum(word in s for word in text.split() if len(word) > 1))
@@ -241,8 +248,14 @@ def _focus_objects(sentence, focus):
             if m.start() >= subjects[-1]]
 
 
+def cloze_term(answer: str) -> str:
+    """영문 표현에 붙은 한국어 조사는 빈칸 바깥에 남긴다."""
+    return re.sub(r"(?<=[A-Za-z])(?:은|는|을|를|이|가|의|와|과|에|에서|으로|로|보다|처럼|도|이다|이에요|이며|라고|라고도)$", "", answer)
+
+
 def _cloze(sentence, answer, previous):
     """모델이 고른 단어도 그대로 넣었을 때 원문 한 곳만 복원해야 한다."""
+    answer = cloze_term(answer)
     if (not 2 <= len(answer) <= 32 or not re.fullmatch(r"[\w가-힣]+(?:[ /.·-][\w가-힣]+)*", answer)
             or answer.endswith(("하", "되", "아서", "어서", "면서", "에서", "으로", "에게", "하는", "되는", "있는", "없는"))
             or BLANK in sentence or sentence.count(answer) != 1):

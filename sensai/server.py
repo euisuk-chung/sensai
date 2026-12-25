@@ -94,11 +94,16 @@ class App:
         self._grading: set[tuple[str, int]] = set()
         self._study_lock = threading.RLock()
         self._reviews: set[str] = set()
+        self._answering: set[str] = set()
         self._backfill()
         self.jobs: queue.Queue = queue.Queue()
         self.current: dict[str, Any] | None = None
         self.queued = 0
         self.last_concept: str | None = None
+        # 작성 도구가 먼저 만든 파일은 승인 재개와 검수가 끝날 때까지 수업으로 내보내지 않는다.
+        from sensai.pipeline import pending
+        self._drafts = {item["event"]["concept"] for item in pending(self.store())
+                        if item["book"]["kind"] == "new_concept"}
         threading.Thread(target=self._work, daemon=True).start()
 
     def _backfill(self) -> None:
@@ -181,7 +186,8 @@ class App:
                     elif prefix:   # 설정 도우미: 무엇을 무엇으로 바꿨는지 먼저 적는다
                         text = f"{prefix}\n\n{text}"
                     self.say("assistant", text, event=record["event"]["id"], action=record["action"], channel=channel,
-                             **({"board": record["event"].get("concept")} if on_board else {}), **extra)
+                             **({"board": record["event"].get("concept"),
+                                 "practice": record["event"]["type"] == "practice_requested"} if on_board else {}), **extra)
             except Exception as exc:  # 화면에는 무슨 일이 있었는지 그대로 보여 준다
                 self.say("assistant", f"미안해요, 이번 일은 처리하지 못했어요. ({type(exc).__name__}: {exc})"[:400], action="error", channel=channel)
             self.current = None
@@ -196,6 +202,8 @@ class App:
         if recap := record.get("recall"):
             return f"{call}{recap['quote']}\n\n근거 · {recap['path']}\n새 수업이나 일정은 추가하지 않았어요."
         by = record["decided_by"]
+        if by == "code:no_playbook" and record["event"]["type"] == "profile_changed":
+            return "자유 질문에 배우고 싶은 내용을 적으면 첫 수업을 시작할 수 있어요."
         if by.startswith("code:"):
             if by in ("code:feedback_only", "code:practice_ready"):
                 return reason
@@ -221,17 +229,22 @@ class App:
             shown = next(iter(execution.get("outputs", [])), None)
         real = self.ws.resolve(shown) if shown else None
         if shown and "/research/" in shown:  # 설명은 칠판에 놓는다. 대화에는 짧은 말만 남긴다
-            parts.append("칠판에서 설명을 확인해 보세요.")
-            if any("/practice/" in path for path in execution["outputs"]):
-                parts.append("새 확인 문제도 칠판에서 풀어 볼 수 있어요.")
+            if execution.get("analogy_source"):
+                parts = ["비유를 검수한 뒤 개념 노트에서 핵심 내용을 골랐어요. 칠판의 설명을 읽고 요약과 비교해 보세요."]
+                if any("/practice/" in path for path in execution["outputs"]):
+                    parts.append("확인 문제도 함께 준비했어요.")
+            elif any("/practice/" in path for path in execution["outputs"]):
+                parts = ["새 설명과 확인 문제가 준비됐어요. 설명을 읽고 같은 원리를 다른 예에 적용해 보세요."]
+            elif not execution.get("message"):
+                parts = ["칠판에서 설명을 확인해 보세요."]
         elif shown and "/practice/" in shown:  # 문제 파일에는 정답이 있다. 대화에 싣지 않고 칠판에서 풀게 한다
-            parts.append("칠판에 새 확인 문제를 올려 뒀어요. 풀고 나면 정답과 해설을 보여 줄게요.")
+            parts = ["칠판에 확인 문제가 준비됐어요. 한 문제씩 답을 제출하면 정답과 해설을 볼 수 있어요."]
         elif real and real.is_file():
             parts.append(contracts.strip_record(knowledge.read_note(real)[1]))
         for a in execution.get("approvals", []):  # 승인 카드의 답이 무엇에 걸렸는지 말한다. 설명은 답과 상관없이 만든다
             if a["tool"] == "update_calendar":
                 parts.append("복습 일정은 캘린더에 넣었어요." if a["human"] == "approve"
-                             else "설명과 문제는 그대로 두고, 거절하신 복습 일정은 캘린더에 넣지 않았어요.")
+                             else "복습 일정은 캘린더에 넣지 않았어요.")
         if not execution.get("complete", True):
             parts.append("(다만 빠진 부분이 있어서 기록에는 '미완'으로 남겼어요.)")
         return "\n\n".join(parts)
@@ -239,7 +252,15 @@ class App:
     def _process(self, event: Event):
         from sensai.pipeline import process
 
-        return process(event, self.ws, self.store(), lambda _e, _r: None)  # 승인은 화면의 카드에서 받는다
+        new = event.type == "question" and event.concept and not knowledge.find_concept(self.ws, event.concept)
+        if new:
+            self._drafts.add(event.concept)
+        store = self.store()
+        try:
+            return process(event, self.ws, store, lambda _e, _r: None)
+        finally:
+            if new and not store.get_meta(f"pending:{event.id}"):
+                self._drafts.discard(event.concept)
 
     # 화면에서 오는 일
     def chat_message(self, text: str, concept: str = "", quote: str = "", *, level: str = "", topic: str = "") -> str | None:
@@ -293,6 +314,9 @@ class App:
                 routed = classify.named_topic(self.ws, topic)
             else:
                 routed = classify.in_room(text, here) if here else classify.route(self.ws, text, None)
+            if routed.concept in self._drafts:
+                self.say("assistant", "이 주제는 아직 수업을 준비하고 있어요. 승인 대기에서 먼저 선택해 주세요.", asked_in=here or FREE)
+                return None
             changes = {**routed.changes, **requested}
             if routed.title:
                 changes["title"] = routed.title
@@ -305,7 +329,7 @@ class App:
                 record["say"] = {"asked_in": here or FREE}
             return record
 
-        self.submit(f"질문: {text[:30]}", job)
+        self.submit("질문에 맞는 수업 준비 중", job)
 
     def _retag(self, line: dict[str, Any], concept: str, asked_in: str = "") -> None:
         """대화 줄의 개념을 고쳐 적는다. 물은 자리와 간 곳이 다르면 물은 자리도 남긴다."""
@@ -477,22 +501,30 @@ class App:
         return None
 
     def answer(self, event_id: str, answer: str) -> None:
+        from sensai.pipeline import resume
+
+        with self._study_lock:
+            request = self.store().get_meta(f"pending:{event_id}")
+            if not request or event_id in self._answering:
+                return
+            self._answering.add(event_id)
+
         def job():
-            from sensai.pipeline import pending, resume
-
-            store = self.store()
-            item = next((p for p in pending(store) if p["event"]["id"] == event_id), None)
-            if item is None:
-                return None
-            return resume(event_id, [answer] * len(item["requests"]), self.ws, store, lambda _e, _r: None)
-
-        from sensai.pipeline import pending
+            try:
+                result = resume(event_id, [answer] * len(request["requests"]), self.ws, self.store(), lambda _e, _r: None)
+                if request["book"]["kind"] == "new_concept" and result["action"] != "wait":
+                    self._drafts.discard(concept)
+                return result
+            finally:
+                self._answering.discard(event_id)
 
         label = "승인" if answer == "approve" else "거절"
-        concept = next((p["event"].get("concept") for p in pending(self.store()) if p["event"]["id"] == event_id), None)
+        concept = request["event"].get("concept")
+        if all(r["name"] == "update_calendar" for r in request["requests"]):
+            label = "복습 일정 추가" if answer == "approve" else "일정 없이 계속"
         origin = next((m.get("asked_in") for m in reversed(self.chat) if m.get("event") == event_id), None)
-        self.say("user", f"[{label}] {event_id}", concept=concept, asked_in=origin)
-        self.submit(f"{label} 반영", job, asked_in=origin)
+        self.say("user", f"[{label}]", concept=concept, asked_in=origin)
+        self.submit("선택을 반영하는 중", job, asked_in=origin)
 
     def simple(self, label: str, event: Event, channel: str = "", concept: str | None = None) -> None:
         self.say("user", f"[{label}]", channel=channel, concept=concept or event.concept)
@@ -532,12 +564,14 @@ class App:
     def _attempt(self, practice: str, n: int) -> dict[str, Any] | None:
         return next((a for a in self.attempts if a["practice"] == practice and a["n"] == n), None)
 
-    def board(self, concept_id: str | None = None) -> dict[str, Any] | None:
+    def board(self, concept_id: str | None = None, practice: str = "") -> dict[str, Any] | None:
         """칠판에 놓을 것: 한 개념의 가장 최근 설명·도식·요약과 확인 문제. 풀기 전에는 정답을 싣지 않는다."""
         store = self.store()
         if not concept_id:
             latest = store.active_outputs("research")
             concept_id = (latest[-1]["concept"] if latest else None) or self.last_concept
+        if concept_id in self._drafts:
+            return None
         concept = knowledge.find_concept(self.ws, concept_id or "")
         if concept is None:
             return None
@@ -556,20 +590,25 @@ class App:
             meta, raw = knowledge.read_note(real)
             parts = dict(contracts.sections(contracts.strip_record(raw)))
             find = lambda key: next((text for title, text in parts.items() if key in title), "")  # noqa: E731
+            excerpt = bool(meta.get("analogy_fallback") or meta.get("hide_diagram"))
             skill = re.search(r"\*\*가르치는 방법\*\*: ([\w-]+)", raw)
             out["explanation"] = {
                 "path": notes[-1]["path"], "event": notes[-1]["event_id"], "level": str(meta.get("level", "")),
-                "date": str(meta.get("date", "")), "skill": skill.group(1) if skill else "",
+                "date": str(meta.get("date", "")), "skill": skill.group(1) if skill and not excerpt else "", "excerpt": excerpt,
                 "text": find("설명"), "limit": find("비유가 맞지 않는"), "check": find("스스로 확인"),
             }
             read = re.search(r"\*\*읽은 자료\*\*: (.+)", raw)   # 이 설명이 실제로 읽은 자료(코드가 적은 기록)
             out["read"] = re.findall(r"/sources/[^\s,]+", read.group(1)) if read else []
-            out["diagram"] = [list(edge) for edge in contracts.diagram_edges(find("도식"))]
+            if not meta.get("hide_diagram"):
+                out["diagram"] = [list(edge) for edge in contracts.diagram_edges(find("도식"))]
             out["card"] = contracts.summary_card(find("한 장 요약"))
         sets = store.active_outputs("practice", concept.id)
-        real = self.ws.resolve(sets[-1]["path"]) if sets else None
+        # 열어 둔 연습과 최신 연습이 다를 때도 같은 개념의 유효한 결과물만 선택한다.
+        selected = next((row for row in sets if row["event_id"] == practice), None) if practice else None
+        selected = selected or (sets[-1] if sets else None)
+        real = self.ws.resolve(selected["path"]) if selected else None
         if real and real.is_file():
-            path, questions = sets[-1]["path"], []
+            path, questions = selected["path"], []
             meta, body = knowledge.read_note(real)
             items = lesson_review.approved(self.ws, store, path, concept.id, body)
             out["practice_incomplete"] = not items or meta.get("contract") == "미완"
@@ -594,7 +633,9 @@ class App:
                     item.update(answer=q["answer"], explanation=q["explanation"])
                 questions.append(item)
             if questions:
-                out["practice"] = {"path": path, "event": sets[-1]["event_id"], "questions": questions}
+                out["practice"] = {"path": path, "event": selected["event_id"], "questions": questions}
+                if selected["event_id"] != sets[-1]["event_id"]:
+                    out["new_practice"] = sets[-1]["event_id"]
 
         # 새 연습이 올라온 뒤에도 이미 제출한 문항의 피드백을 다시 읽고 정정할 수 있다.
         current = (out["practice"] or {}).get("path")
@@ -680,7 +721,9 @@ class App:
             if grade.result == grading.UNGRADED:  # 근거를 확인하지 못한 채점은 기록하지 않는다
                 self.say("assistant", f"문제 {n}: {grade.reason}", action="hold", concept=concept)
                 return None
-            said = "맞았어요!" if grade.result == grading.RIGHT else "아쉽지만 틀렸어요. 칠판에 정답과 해설을 적어 뒀으니 같이 봐요."
+            if grade.result == grading.WRONG and followup and self.current:
+                self.current["label"] = "오답에 맞춘 설명과 연습 준비 중"
+            said = "맞았어요!" if grade.result == grading.RIGHT else "내 답과 해설을 비교해 보세요."
             self.say("assistant", f"문제 {n}: {said} {grade.reason}", action="act" if grade.result == grading.RIGHT else "hold", concept=concept)
             return self._process(event)
 
@@ -716,7 +759,7 @@ class App:
         return None
 
     # 화면에 보여 줄 상태
-    def state(self, board: str | None = None) -> dict[str, Any]:
+    def state(self, board: str | None = None, practice: str = "") -> dict[str, Any]:
         from sensai.pipeline import pending
 
         store = self.store()
@@ -751,10 +794,10 @@ class App:
                  "level": c.meta.get("last_level", ""), "questions": c.meta.get("questions", 0),
                  "reviewable": self._reviewable(store, c, day),
                  "misconceptions": len(c.valid_misconceptions), "next_review": str(c.meta.get("next_review") or "")}
-                for c in knowledge.all_concepts(self.ws)
+                for c in knowledge.all_concepts(self.ws) if c.id not in self._drafts
             ],
             "plan": plan,
-            "board": self.board(board),
+            "board": self.board(board, practice),
             "sources": [
                 {"name": p.name, "path": f"/sources/{p.name}", "chars": len(p.read_text(encoding="utf-8", errors="ignore")),
                  "concepts": [c.id for c in knowledge.all_concepts(self.ws) if f"/sources/{p.name}" in (c.meta.get("sources") or [])]}
@@ -766,8 +809,9 @@ class App:
             "candidates": [{k: c[k] for k in ("id", "title", "url", "snippet", "query", "cut")} | {"chars": len(c.get("content", ""))}
                            for c in websearch.candidates(store)],
             "pending": [
-                {"event": p["event"]["id"], "concept": p["event"].get("concept") or "", "reason": p["decision"]["reason"], "requests": p["requests"]}
-                for p in pending(store)
+                {"event": p["event"]["id"], "concept": p["event"].get("concept") or "", "title": p["book"]["extra"].get("title"),
+                 "reason": p["decision"]["reason"], "requests": p["requests"]}
+                for p in pending(store) if p["event"]["id"] not in self._answering
             ],
             # 계측값은 기록 전체에서 센다. 아래의 목록은 최근 것만 보낸다
             "totals": {"act": sum(r["action"] == "act" for r in records), "hold": sum(r["action"] == "hold" for r in records),
@@ -865,7 +909,7 @@ def make_handler(app: App):
             if url.path == "/":
                 self._send(PAGE.read_text(encoding="utf-8"), kind="text/html")
             elif url.path == "/api/state":
-                self._send(app.state(query.get("board", [""])[0] or None))
+                self._send(app.state(query.get("board", [""])[0] or None, query.get("practice", [""])[0]))
             elif url.path == "/api/llm":
                 self._send(llm_settings.status())
             elif url.path == "/api/record" and "message" in query:
@@ -927,6 +971,8 @@ def make_handler(app: App):
                 app.simple("근거 자료 바꾸기", _event("basis_changed", concept=str(body["concept"]),
                                                 changes={"sources": [str(s) for s in body["sources"]][:knowledge.MAX_BASIS]}))
             elif path == "/api/practice" and body.get("concept"):
+                if str(body["concept"]) in app._drafts:
+                    return self._send({"error": "첫 수업이 끝나면 문제를 만들 수 있어요."})
                 app.simple("확인 문제 만들기", _event("practice_requested", concept=str(body["concept"]), text="이 수업의 확인 문제를 만들어 줘."))
             elif path == "/api/solve" and str(body.get("answer", "")).strip():
                 error = app.solve(str(body.get("practice", "")), int(body.get("n") or 0), str(body["answer"]).strip(),

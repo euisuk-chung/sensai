@@ -239,3 +239,13 @@ def test_mistaken_link_is_prioritized_only_after_source_review(ws, monkeypatch):
     assert log["practice_review"]["items"][0]["draft_number"] == 3
     assert log["practice_review"]["items"][0]["quote"] == sources[2][1]
     assert ctx["student_answer"] not in result
+
+
+def test_english_blank_leaves_particle_visible_and_accepts_legacy_answers(ws):
+    line = "since와 for는 둘 다 지금까지 이어지는 일을 말할 때 쓰는 영어 표현이에요."
+    question = lesson_review._cloze(line, "for는", [])
+    assert question["answer"] == "for" and "〔빈칸〕는" in question["question"]
+    old = lesson_review.CLOZE + line.replace("for는", lesson_review.BLANK)
+    for answer in ("for", "for는"):
+        assert grading.grade(ws, old, "for는", line, answer).result == grading.RIGHT
+    assert grading.grade(ws, old, "for는", line, "since").result == grading.WRONG

@@ -79,7 +79,8 @@
   .msg.user { margin-left:auto; } .msg.user .who { text-align:right; }
   .msg.user .bubble { border-left:none; border-right:2px solid var(--dim); background:rgba(var(--d),.08); }
   .msg.hold .bubble { border-color:var(--dim); color:var(--text2); } .msg.wait .bubble { border-color:var(--warn); } .msg.error .bubble { border-color:var(--bad); }
-  .md h3 { font:600 11px var(--mono); letter-spacing:.12em; color:var(--accent); margin:10px 0 3px; } .md p { margin:4px 0; } .md ul { margin:4px 0; padding-left:18px; }
+  .md h3 { font:600 11px var(--mono); letter-spacing:.12em; color:var(--accent); margin:10px 0 3px; } .md p { margin:4px 0; } .md ul, .md ol { margin:4px 0; padding-left:22px; }
+  .md pre { margin:10px 0; padding:12px; overflow-x:auto; background:var(--field); border-radius:6px; font:13px/1.65 var(--mono); }
   form.say { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
   input[type=text], input[type=password], textarea, select { flex:1; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:2px; padding:8px 10px; font:inherit; }
   input:focus, textarea:focus, select:focus, button:focus-visible { outline:1px solid var(--accent); box-shadow:0 0 0 3px rgba(var(--a),.15); }
@@ -132,7 +133,7 @@
   .tray button.nav { padding:4px 11px; font-size:11px; white-space:nowrap; flex:none; color:#14181f; border-color:var(--frame2); background:rgba(255,255,255,.55); }
   .tray .mid2 { display:flex; align-items:center; gap:9px; min-width:0; } .tray #replay { margin-left:auto; }
   .bmeta { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:8px; }
-  .write > *, .dg .st { animation: chalk .45s ease-out both; animation-delay: calc(var(--i, 0) * .32s); }
+  .write > *, .dg .st { animation: chalk .45s ease-out both; animation-delay: min(.65s, calc(var(--i, 0) * .12s)); }
   @keyframes chalk { from { opacity:0; transform:translateX(-8px); } }
   .dg { display:block; width:100%; max-width:720px; margin:0 auto; }
   .dg rect { fill:rgba(var(--a),.07); stroke:var(--accent); stroke-width:1.5; } .dg text { fill:var(--text); font-size:14px; }
@@ -216,6 +217,7 @@
   #history { margin:0 0 14px; border-bottom:1px solid var(--line); }
   #history summary { cursor:pointer; font-size:13px; padding:6px 0; color:var(--chalk); }
   #history .q { margin:8px 0; }
+  #resumePractice { margin-bottom:8px; }
   #boardBody .q dd { min-width:0; }
   .toc:focus-visible, .src .name:focus-visible, .rec:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   .start-study { margin:12px 0; padding:16px; background:var(--panel); border-left:3px solid var(--accent); }
@@ -325,7 +327,14 @@
   .msg .bubble { border-radius:2px 10px 10px 10px; padding:8px 12px; }
   .msg.user .bubble { border-radius:10px 2px 10px 10px; }
   #chips { padding:12px var(--pad) 0; border-top:1px solid var(--line); }
-  form.say { padding:12px var(--pad) var(--pad); border:none; }
+  form.say { padding:12px var(--pad) var(--pad); border:none; align-items:end; }
+  #text { field-sizing:content; min-height:var(--control); max-height:min(112px,20vh); line-height:20px; resize:none; }
+  #say button { height:var(--control); }
+  #nextPractice { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;
+    padding:8px 12px; border-top:1px solid var(--line); background:var(--panel); }
+  #nextPractice span { margin-right:auto; }
+  #nextPractice button { min-height:var(--compact); }
+  #pending .choices button { flex:1; }
   /* 칠판 안에서만 분필색과 네 가지 자석을 쓴다. */
   .board { border-width:8px; border-bottom:none; border-radius:12px; overflow:hidden; }
   #boardScroll { --line:rgba(var(--ck1),.26); }
@@ -523,6 +532,9 @@
         <div class="btop"><div class="btitle"><span id="boardWhat"></span><select id="boardConcept" aria-label="칠판에 올릴 개념을 고른다" title="다른 개념을 칠판에 올린다"></select></div><span class="scenes segments" role="group" aria-label="칠판 보기" id="scenes"></span></div>
         <div id="boardBody" class="md"></div><canvas id="ink" aria-hidden="true"></canvas>
       </div></div>
+      <div id="nextPractice" hidden><span class="small" role="status">새 연습이 준비됐어요.</span>
+        <button id="reviewLesson" onclick="setScene(0)">새 설명 보기</button>
+        <button class="primary" onclick="changePractice()">새 문제 풀기</button></div>
       <div class="tray">
         <span class="lbl">분필</span>
         <span class="mid2"><span id="chalks" style="display:flex; align-items:center"></span><button class="eraser" id="penClear" title="지우개: 이 장에 그은 것을 지운다" aria-label="지우개"></button></span>
@@ -549,11 +561,11 @@
       <div class="body" id="chat"></div>
       <div id="quoteBar" hidden><span id="quoteText"></span><button class="plain" id="quoteDrop" aria-label="인용 빼기" title="인용을 뺀다"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <div class="quick" role="group" aria-label="이어서 공부하기" id="chips"></div>
-      <form class="say input-action" id="say"><label class="level-picker small">난이도<select id="lessonLevel" aria-label="질문 난이도"></select></label><input type="text" id="text" aria-label="질문" maxlength="2000" placeholder="질문한다" autocomplete="off"><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
+      <form class="say input-action" id="say"><label class="level-picker small">난이도<select id="lessonLevel" aria-label="질문 난이도"></select></label><textarea rows="1" id="text" aria-label="질문" title="Enter로 보내기 · Shift+Enter로 줄 바꾸기" maxlength="2000" placeholder="질문한다" autocomplete="off"></textarea><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
     </section>
   </div>
 </main>
-<dialog id="ask"><div class="bar"><span>승인 요청</span><button class="plain" id="askLater" title="상단의 승인 대기를 누르면 다시 열립니다">나중에</button></div><div class="body" id="pending"></div></dialog>
+<dialog id="ask"><div class="bar"><span>승인 요청</span><button class="plain" id="askLater" title="상단의 승인 대기를 누르면 다시 열립니다">결정 미루기</button></div><div class="body" id="pending"></div></dialog>
 <button id="askSel" hidden>이 부분 질문하기</button>
 <aside id="side" hidden aria-label="일정, 설정, 기록, 사용법">
   <div class="bar"><span class="ways segments" role="group" aria-label="학습 도구 전환" id="sideTabs"><button class="plain" data-side="plan">일정</button><button class="plain" data-side="log">기록</button><button class="plain" data-side="set">설정</button><button class="plain" data-side="help">사용법</button></span><button class="plain square" aria-label="패널 닫기" id="sideClose"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -634,10 +646,10 @@
         <li>일정, 기록, 설정, 사용법은 위쪽 메뉴나 휴대폰의 <b>더보기</b>에서 열 수 있습니다.</li>
       </ul>
       <h3>이렇게 써 보세요</h3>
-      <div class="sc"><b>1. 처음 시작하기</b>처음 열면 세 가지를 묻습니다: 뭐라고 부를지, 무엇을 배우려는지, 지금 수준. 이 답이 설명의 수준과 말투의 기준이 됩니다. 나중에 <b>설정</b>에서 고칩니다.</div>
-      <div class="sc"><b>2. 새 개념 배우기</b>개념 목록 아래에서 난이도를 고르고 주제 이름을 적은 뒤 <b>배우기</b>를 누르세요. 프로필 목표에 없는 주제도 배울 수 있어요. 첫 수업에서 노트와 설명을 준비합니다. 배운 내용을 확인하려면 <b>문제 → 확인 문제 만들기</b>를 누르세요. 복습 일정을 캘린더에 넣을지는 승인 카드로 묻습니다.</div>
+      <div class="sc"><b>1. 처음 시작하기</b>호칭과 학습 목표, 설명 수준을 저장하거나 <b>나중에</b>를 눌러 바로 시작하세요. <b>자유 질문</b>에 궁금한 점을 적고 Enter로 보냅니다. 줄을 바꾸려면 Shift+Enter를 누르세요.</div>
+      <div class="sc"><b>2. 새 개념 배우기</b>개념 목록 아래에서 난이도를 고르고 주제 이름을 적은 뒤 <b>배우기</b>를 누르세요. 프로필 목표에 없는 주제도 배울 수 있어요. 첫 수업에서 노트와 설명을 준비합니다. 배운 내용을 확인하려면 <b>문제 → 확인 문제 만들기</b>를 누르세요. 복습 일정을 원하지 않으면 <b>일정 없이 계속</b>을 선택하세요.</div>
       <div class="sc"><b>3. 이해가 안 될 때</b>대화에서 <b>더 쉽게</b>를 누르거나, 칠판에서 모르는 문장을 <b>끌어서 고르고 "이 부분 질문하기"</b>를 누릅니다. 문장을 선택하면 질문 입력창에 인용이 붙습니다. 질문을 적고 보내세요.</div>
-      <div class="sc"><b>4. 문제를 풀고 틀렸을 때</b>칠판의 <b>문제</b> 장에서 답을 내면 채점과 정답, 해설이 보입니다. 제출 전 <b>틀리면 추가 연습</b>을 끄면 답과 채점만 저장합니다. 켜 두면 오답을 개념별로 기록하고 같은 난이도로 새 설명과 연습을 준비합니다. 채점이 잘못됐으면 <b>채점이 틀렸다</b>로 바로잡습니다. 바로잡으면 그 오해 기록도 정정됩니다.</div>
+      <div class="sc"><b>4. 문제를 풀고 틀렸을 때</b>칠판의 <b>문제</b> 장에서 답을 내면 채점과 정답, 해설이 보입니다. 제출 전 <b>틀리면 추가 연습</b>을 끄면 답과 채점만 저장합니다. 켜 두면 오답을 개념별로 기록하고 같은 난이도로 새 설명과 연습을 준비합니다. 해설을 읽은 뒤 <b>새 문제 풀기</b>를 누르세요. 제출한 답과 해설은 <b>이전 답안과 해설</b>에서 다시 볼 수 있습니다. 채점이 잘못됐으면 <b>채점이 틀렸다</b>로 바로잡습니다. 바로잡으면 그 오해 기록도 정정됩니다.</div>
       <div class="sc"><b>5. 내 자료로 배우기</b>자료 패널의 <b>직접 추가</b>로 파일(.md, .txt, .pdf)을 넣거나 <b>웹에서 추가</b>로 후보를 골라 넣습니다. 네모를 채운 자료가 그 개념의 근거입니다. 자료가 많으면 질문과 가까운 대목만 추려 읽습니다.</div>
       <div class="sc"><b>6. 복습과 일정</b>복습할 때가 된 개념이 있으면 화면 위에 <b>오늘 할 일</b>이 뜹니다. <b>일정</b>의 달력에서 배운 날과 복습 예정일을 봅니다. 이미 익힌 개념은 복습 문제를 만들지 않습니다.</div>
       <div class="sc"><b>7. 선생님과 설정 바꾸기</b><b>설정</b>의 "말로 바꾸기"에 적습니다: "스파르타로 바꿔 줘", "하루 20분으로", "난이도를 기초로". 바꾼 것은 되돌릴 수 있습니다.</div>
@@ -683,10 +695,10 @@
 </dialog>
 <dialog id="me"><div class="bar"><span class="dim small">나에게 맞는 첫 수업 준비하기</span><button class="plain" id="meLater">나중에</button></div>
   <div style="padding:6px 16px 16px">
-    <p class="dim small">답은 이 컴퓨터에 저장됩니다. 나중에 설정에서 바꿀 수 있습니다.</p><label for="meName">1. 뭐라고 불러 드릴까요?</label>
+    <p class="dim small">학습 정보는 이 컴퓨터에 저장하며 설정에서 바꿀 수 있어요.<span id="meCloud" hidden> 클라우드 사용이 켜져 있어 학습 정보와 질문, 자료가 외부 모델에 전송될 수 있어요.</span></p><label for="meName">1. 뭐라고 불러 드릴까요?</label>
     <input type="text" id="meName" maxlength="20" autocomplete="off" placeholder="이름이나 별명">
     <label for="meGoal">2. 무엇을, 어디까지 배우고 싶으세요?</label>
-    <textarea id="meGoal" maxlength="300" placeholder="예: 어떤 분야의 핵심 개념을 남에게 설명할 수 있을 만큼"></textarea>
+    <textarea id="meGoal" maxlength="300" placeholder="예: 분수 계산을 혼자 할 수 있을 만큼 배우고 싶어요."></textarea>
     <label for="meLevel">3. 어떤 설명으로 시작할까요? 주제마다 바꿀 수 있어요.</label>
     <div style="display:flex; gap:8px; flex-wrap:wrap"><select id="meLevel" style="flex:1 1 185px"></select><input type="text" id="meStyle" maxlength="100" autocomplete="off" placeholder="편한 설명 방식 (예: 예시 위주)" style="flex:1 1 200px"></div>
     <div style="display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:16px"><span class="small" id="meMsg"></span><button class="primary" id="meSave">저장하고 시작하기</button></div>
@@ -696,16 +708,30 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ACTION = {act:"새로 준비함", hold:"그대로 둠", wait:"승인 대기"};   // 실행 기록의 용어로는 개입 · 보류
-function md(text) {            // 제목, 목록, 굵은 글씨만 다루는 작은 변환기
-  const out = []; let list = false;
+function md(text) {
+  const out = [];
+  let list = "", block = null;
+  function endList() { if (list) out.push("</" + list + ">"); list = ""; }
+  function endBlock() { out.push("<pre>" + esc(block.join("\n")) + "</pre>"); block = null; }
   for (const raw of String(text ?? "").split("\n")) {
-    let line = esc(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
-    const item = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)$/), head = line.match(/^#{1,6}\s+(.*)$/);
-    if (item) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + item[1] + "</li>"); continue; }
-    if (list) { out.push("</ul>"); list = false; }
-    if (head) out.push("<h3>" + head[1] + "</h3>"); else if (line.trim()) out.push("<p>" + line + "</p>");
+    if (/^\s*```/.test(raw)) {
+      endList();
+      if (block) endBlock(); else block = [];
+      continue;
+    }
+    if (block) { block.push(raw); continue; }
+    const line = esc(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    const item = line.match(/^\s*([-*]|\d+[.)])\s+(.*)$/), head = line.match(/^#{1,6}\s+(.+)$/);
+    const tag = item ? (/^\d/.test(item[1]) ? "ol" : "ul") : "";
+    if (list !== tag) endList();
+    if (item) {
+      if (!list) { list = tag; out.push("<" + tag + ">"); }
+      out.push("<li>" + item[2] + "</li>");
+    } else if (head) out.push("<h3>" + head[1] + "</h3>");
+    else if (line.trim()) out.push("<p>" + line + "</p>");
   }
-  if (list) out.push("</ul>");
+  endList();
+  if (block) endBlock();
   return out.join("");
 }
 async function post(path, body) {
@@ -770,14 +796,14 @@ const drawn = {};
 function draw(id, html) { if (drawn[id] === html) return false; drawn[id] = html; $(id).innerHTML = html; return true; }   // 달라졌을 때만 다시 그린다
 let refreshSeq = 0, appliedSeq = 0;
 async function refresh() {
-  const seq = ++refreshSeq, requested = board.concept;
+  const seq = ++refreshSeq, requested = board.concept, practice = board.pinned.get(requested) || "";
   let s;
   try {
-    const response = await fetch("/api/state?board=" + encodeURIComponent(requested));
+    const response = await fetch("/api/state?" + new URLSearchParams({board:requested, practice}));
     if (!response.ok) throw new Error();
     s = await response.json();
   } catch { if (seq > appliedSeq) $("offline").hidden = false; return; }
-  if (seq < appliedSeq || requested !== board.concept) return;
+  if (seq < appliedSeq || requested !== board.concept || practice !== (board.pinned.get(requested) || "")) return;
   appliedSeq = seq;
   $("offline").hidden = true;
   lastState = s;
@@ -789,7 +815,7 @@ async function refresh() {
   $("status").className = mode;
   $("status").tabIndex = mode === "wait" ? 0 : -1;
   $("status").setAttribute("role", mode === "wait" ? "button" : "status");
-  $("status").textContent = mode === "think" ? `판단 중 · ${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` · 대기 ${s.queued}` : "")
+  $("status").textContent = mode === "think" ? `${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` · 대기 ${s.queued}` : "")
     : mode === "wait" ? `승인 대기 ${s.pending.length + s.candidates.length}건 · 눌러서 답하기` : mode === "error" ? "처리하지 못했어요" : "대기 중";
   $("status").title = $("status").textContent;
   document.body.classList.toggle("has-pending", s.pending.length + s.candidates.length > 0);
@@ -856,7 +882,7 @@ async function refresh() {
     $("chatClear").hidden = !lines.length;
     const trace = m => m.event ? `<button type="button" title="${esc(m.event)}" data-event="${esc(m.event)}"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>실행 기록</button>` : "";
     const where = m => (m.concept ?? "") !== room ? ` · → ${esc(titles[m.concept] ?? "새 개념")} 방` : "";
-    $("chat").innerHTML = lines.map(m => `<div class="msg ${m.role} ${esc(m.action ?? "")}"><div class="who">${m.role === "user" ? "나" : "SensAI" + trace(m)}${where(m)}</div><div class="bubble md">${m.quote ? `<div class="quoted">칠판에서: “${esc(m.quote)}”</div>` : ""}${md(m.text)}${m.board ? `<div style="margin-top:6px"><button class="plain" onclick="openBoard('${esc(m.board)}')">칠판에서 보기 ▸</button></div>` : ""}</div></div>`).join("")
+    $("chat").innerHTML = lines.map(m => `<div class="msg ${m.role} ${esc(m.action ?? "")}"><div class="who">${m.role === "user" ? "나" : "SensAI" + trace(m)}${where(m)}</div><div class="bubble md">${m.quote ? `<div class="quoted">칠판에서: “${esc(m.quote)}”</div>` : ""}${md(m.text)}${m.board ? `<div style="margin-top:6px"><button class="plain" onclick="openBoard('${esc(m.board)}', ${m.practice ? 3 : 0})">${m.practice ? "문제 풀기" : "설명 보기"} ▸</button></div>` : ""}</div></div>`).join("")
       || `<div class="dim">${esc(s.profile.honorific ? s.profile.honorific + ", " : "")}${scoped
           ? "이 방에서 물어보면 ‘" + esc(titles[room]) + "’에 질문이 남습니다."
           : "무엇을 배우고 싶나요? 궁금한 내용과 어디까지 해 보고 싶은지 알려 주세요."}</div>
@@ -873,7 +899,7 @@ async function refresh() {
   const example = $("chat").querySelector(".question-example");
   if (example) example.hidden = !!s.busy || !!quoted;
   if (typing) { const was = typing.hidden; typing.hidden = !s.busy || s.busy.channel === "setup";
-    if (s.busy) typing.querySelector(".bubble").textContent = `준비하는 중이에요… ${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` (뒤에 ${s.queued}건)` : "");
+    if (s.busy) typing.querySelector(".bubble").textContent = `${s.busy.label} · ${s.busy.seconds}초` + (s.queued ? ` (뒤에 ${s.queued}건)` : "");
     if (was && s.busy) $("chat").scrollTop = $("chat").scrollHeight; }
   const waiting = s.pending.length + s.candidates.length;
   $("webQuery").disabled = $("webGo").disabled = !s.web.ok; $("webWhy").textContent = s.web.ok ? "찾은 것은 후보일 뿐이다. 고른 것만 자료함에 들어간다." : s.web.why + " (설정 → 연결)";
@@ -884,9 +910,13 @@ async function refresh() {
       <div class="small dim" style="margin-top:4px">${esc(c.snippet)}</div>
       <div class="small dim">검색어 "${esc(c.query)}" · 본문 ${c.chars.toLocaleString()}자${c.cut ? " (앞부분만)" : ""}</div>
       <div style="margin-top:8px; display:flex; gap:8px"><button onclick="post('/api/candidate',{id:'${esc(c.id)}',accept:true})">자료함에 넣기</button><button class="no" onclick="post('/api/candidate',{id:'${esc(c.id)}',accept:false})">버리기</button></div></div>`).join("");
-  draw("pending", waiting ? cands + s.pending.map(p => `<div class="card">${p.concept ? `<div><span class="pill act" title="이 승인이 걸린 개념">${esc(titles[p.concept] ?? p.concept)}</span></div>` : ""}${p.requests.map(askHtml).join("")}
-      <div class="small dim">${esc(p.event)} · 이 수업을 준비하게 된 판단: ${esc(p.reason)}</div>
-      <div class="choices"><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'reject'})">거절</button><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'approve'})">승인</button></div></div>`).join("")
+  draw("pending", waiting ? cands + s.pending.map(p => {
+    const calendar = p.requests.every(r => r.name === "update_calendar");
+    const topic = titles[p.concept] || p.title;
+    return `<div class="card">${topic ? `<div><span class="pill act">${esc(topic)}</span></div>` : ""}${p.requests.map(askHtml).join("")}
+      <details class="small dim"><summary>왜 이 제안을 받았나요?</summary>${esc(p.reason)}</details>
+      <div class="choices"><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'reject'})">${calendar ? "일정 없이 계속" : "거절"}</button><button onclick="post('/api/answer',{event:'${esc(p.event)}',answer:'approve'})">${calendar ? "일정에 추가" : "승인"}</button></div></div>`;
+  }).join("")
     : "");
   askShow(s);
   const recOf = room || cur, recScoped = view.rec === "concept" && recOf, recs = recScoped ? s.records.filter(r => r.concept === recOf) : s.records;
@@ -988,7 +1018,7 @@ function followHtml(b) {          // 칠판의 설명에 이어서 할 수 있�
 function sayNow(text) { switchRoom(board.data.concept.id); post("/api/chat", {text, concept:room}); if (matchMedia("(max-width: 680px)").matches) setTab("home"); }
 function askHtml(r) {            // 승인 카드가 묻는 것. 답은 이 일에만 걸리고, 설명과 문제는 답과 상관없이 만들어진다
   if (r.name === "update_calendar") return `<div class="ask">복습 일정을 캘린더에 넣을까요?</div><div class="what"><b>${esc(r.args.date)}</b> · ${esc(r.args.title)}</div>
-    <div class="small dim">거절해도 설명과 문제는 계속 준비합니다. 캘린더에 이 일정만 추가하지 않습니다.</div><details class="small dim"><summary>요청 상세</summary>${esc(r.name)} ${esc(JSON.stringify(r.args))}</details>`;
+    <div class="small dim">일정을 추가하지 않아도 수업은 계속돼요. 결정을 미루면 상단의 ‘승인 대기’에서 선택할 때까지 수업 준비가 멈춰요.</div><details class="small dim"><summary>요청 상세</summary>${esc(r.name)} ${esc(JSON.stringify(r.args))}</details>`;
   return `<div class="ask">이 일을 해도 될까요?</div><div class="small">${esc(r.name)} ${esc(JSON.stringify(r.args))}</div>`;
 }
 // 자료 넣기 창의 '웹에서 찾기': 후보를 골라 한 번에 넣는다. 고르지 않은 것은 후보로 남는다
@@ -1005,9 +1035,10 @@ function webDraw(s) {
 }
 async function decideMany(ids, accept) { const concept = accept && webFor && $("webBasis").checked ? webFor : ""; for (const id of ids) await post("/api/candidate", {id, accept, concept}); }
 // 처음의 세 질문(F-39): memory.md가 없으면 먼저 묻는다
-let meAsked = false;
+let meAsked = sessionStorage.getItem("sensai-skip-profile") === "1";
 function meOpen() {
   const p = lastState.profile, known = lastState.memory;
+  $("meCloud").hidden = !lastState.cloud;
   $("meSave").textContent = known ? "변경사항 저장" : "저장하고 시작하기";
   $("me").querySelector(".bar span").textContent = known ? "내 학습 정보 수정" : "나에게 맞는 첫 수업 준비하기";
   $("meLevel").innerHTML = levelOptions(lastState.levels, p.level || "입문");
@@ -1016,7 +1047,7 @@ function meOpen() {
 }
 // 칠판: 한 개념의 설명 → 도식 → 한 장 요약 → 문제. 내용은 전부 /api/state의 board에서 온다
 const SCENES = ["설명", "도식", "요약", "문제"];
-const board = { concept:"", scene:0, data:null, key:"", ink:{}, sent:{}, feedbackOnly:new Set(), drafts:new Map(), chalk:0 };
+const board = { pinned:new Map(), unfinished:new Map(), concept:"", scene:0, data:null, key:"", ink:{}, sent:{}, feedbackOnly:new Set(), drafts:new Map(), chalk:0 };
 function wrapText(text, width) {            // 도식의 항목을 폭에 맞게 여러 줄로 나눈다
   const cw = ch => ch.charCodeAt(0) > 255 ? 14 : 8, total = [...text].reduce((n, ch) => n + cw(ch), 0);
   width = total / Math.ceil(total / width) + 8;      // 마지막 줄에 한두 글자만 남지 않게 고르게 나눈다
@@ -1066,11 +1097,14 @@ function sceneHtml(b, scene) {
     if (!e) return `<div class="dim small">저장된 개념 노트입니다. 대화방에서 질문하면 이곳에서 설명과 도식, 요약을 볼 수 있습니다.</div><div class="write">${md(b.note)}</div>`;
     return `<div class="bmeta"><span class="pill act">${esc(levelName(e.level))}</span>${e.skill ? `<span class="pill code" title="${esc(e.skill)}">${esc(skillNames[e.skill] || e.skill)}</span>` : ""}<span class="dim small">${esc(e.date)}</span><button onclick="showRecord('${esc(e.event)}')" title="무엇을 읽고 왜 이렇게 가르쳤는지: 실행 기록 ${esc(e.event)}"><svg class="icon" aria-hidden="true"><use href="#i-proof"/></svg>이 설명의 근거 보기</button>
       <span class="dim small" style="flex-basis:100%">읽은 자료: ${b.read.length ? b.read.map(r => esc(r.split("/").pop())).join(", ") : "없음 · AI가 설명한 내용은 교재와 대조해 주세요."}</span></div>
-      <div class="write">${md(e.text)}${e.limit ? `<div class="note"><b>비유가 맞지 않는 지점</b>${md(e.limit)}</div>` : ""}${e.check ? `<div class="ask2"><b>스스로 확인</b>${md(e.check)}</div>` : ""}</div>
+      <div class="write">${md(e.text)}${e.limit ? `<div class="note"><b>${e.excerpt ? "개념 노트로 확인하기" : "비유가 맞지 않는 지점"}</b>${md(e.limit)}</div>` : ""}${e.check ? `<div class="ask2"><b>스스로 확인</b>${md(e.check)}</div>` : ""}</div>
       <div class="follow"><div class="quick" role="group" aria-label="이어서 공부하기">${followHtml(b)}</div><span class="dim small">모르는 문장을 선택하면 그 부분을 인용해 질문할 수 있습니다.</span></div>`;
   }
   if (scene === 1) return b.diagram.length ? diagram(b.diagram) + `<div class="dim small" style="text-align:center; margin-top:8px">화살표를 따라 내용이 어떻게 연결되는지 확인하세요.</div>`
-    : '<span class="dim">이 설명에는 도식이 없다.</span>';
+    : `<div class="start-study"><strong>이 수업에는 도식이 없어요.</strong>
+        <p>${e?.excerpt ? "비유를 검수한 뒤 개념 노트의 설명을 사용했어요." : "설명과 예를 읽고 핵심을 정리해 보세요."}</p>
+        <button onclick="setScene(0)">설명 보기</button>
+        ${b.card["핵심"] ? '<button class="primary" onclick="setScene(2)">요약 보기</button>' : ""}</div>`;
   if (scene === 2) { const c = b.card, rows = [["핵심", c["핵심"]], ["예", c["예"]], ["흔한 오해", c["흔한 오해"]]].filter(r => r[1]);
     return rows.length ? `<div class="write">` + rows.map(([k, v]) => `<div class="cardrow ${k === "흔한 오해" ? "miss" : ""}"><b>${k}</b><span>${esc(v)}</span></div>`).join("") + "</div>" : '<span class="dim">이 설명에는 한 장 요약이 없다.</span>'; }
   const p = b.practice;
@@ -1082,7 +1116,10 @@ function sceneHtml(b, scene) {
     <p>수업 노트를 바탕으로 문제를 준비합니다. 정답과 해설은 제출 후에 볼 수 있어요.</p>
     <button class="primary" id="makePractice" onclick="requestPractice(this)">확인 문제 만들기</button></div>`;
   const core = p.questions.filter(q => !q.optional);
-  return history + notice + `<div class="small dim" style="margin-bottom:8px">${core.filter(q => q.attempt).length} / ${core.length}문제 제출</div>` +
+  const resume = board.unfinished.get(b.concept.id);
+  const back = resume && !b.new_practice && p.event !== resume
+    ? `<button id="resumePractice" onclick="changePractice(true)">작성 중인 이전 풀이로 돌아가기</button>` : "";
+  return back + history + notice + `<div class="small dim" style="margin-bottom:8px">${core.filter(q => q.attempt).length} / ${core.length}문제 제출</div>` +
     p.questions.map(q => q.optional && !q.attempt && !q.grading
       ? `<details class="extraPractice" data-n="${q.n}"><summary>비슷한 문제 ${q.n} · 선택 연습</summary>${questionHtml(q,-1)}</details>`
       : questionHtml(q,-1)).join("");
@@ -1091,16 +1128,44 @@ function questionHtml(q, previous) {
     const t = q.attempt, sent = t ? null : board.sent[board.data.practice.path + "#" + q.n];
     if (!t) return `<div class="q"><div class="qn">문제 ${q.n}${q.cloze ? " · 원문 확인" : ""}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>` + (sent != null || q.grading
         ? `<div class="row dim small">선생님이 채점하고 있어요… ${sent ? "내 답: " + esc(sent) : ""}</div>`
-        : `<textarea id="ans${q.n}" aria-label="문제 ${q.n} 답" maxlength="1000" placeholder="답을 제출하면 정답과 해설을 볼 수 있습니다."></textarea><div class="row">
+        : `<textarea id="ans${q.n}" aria-label="문제 ${q.n} 답" maxlength="1000" placeholder="${q.cloze ? "빈칸에 들어갈 말만 적어 주세요." : "여기에 답을 적어 주세요."}"></textarea><div class="row">
           <label class="feedback-choice small"><input type="checkbox" id="follow${q.n}" checked>틀리면 추가 연습</label><button onclick="solve(${q.n})" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>제출</button></div>`) + "</div>";
-    const cls = t.result === "정답" ? "right" : t.result === "오답" ? "wrong" : "open", who = {code:"코드의 채점", model:"모델의 채점", user:"직접 표시"}[t.by] ?? "";
+    const cls = t.result === "정답" ? "right" : t.result === "오답" ? "wrong" : "open", who = {code:"규칙 채점", model:"AI 채점", user:"직접 표시"}[t.by] ?? "";
     return `<div class="q ${cls}"><div class="qn">${previous >= 0 ? esc(t.at.slice(0,10)) + " · " : ""}문제 ${q.n}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>
       <div class="row"><span class="pill ${cls === "right" ? "act" : cls === "wrong" ? "bad" : "wait"}">${esc(t.result)}</span><span class="pill ${t.by === "code" ? "code" : ""}">${who}</span><span class="small">${esc(t.reason ?? "")}</span></div>
       ${t.followup === false ? '<div class="small dim">해설만 보기 · 추가 연습과 오답 기록에 반영하지 않아요.</div>' : ""}
-      <dl><dt>내 답</dt><dd>${esc(t.answer)}</dd>${t.quote ? `<dt>근거</dt><dd>"${esc(t.quote)}"</dd>` : ""}<dt>정답</dt><dd>${esc(q.answer)}</dd><dt>해설</dt><dd>${esc(q.explanation)}</dd></dl>
+      <dl><dt>내 답</dt><dd>${esc(t.answer)}</dd>${t.quote ? `<dt>근거</dt><dd>${esc(t.quote)}</dd>` : ""}<dt>정답</dt><dd>${esc(q.answer)}</dd><dt>해설</dt><dd>${esc(q.explanation)}</dd></dl>
       <div class="row">${t.result === "미채점"
         ? `<span class="small dim">정답과 견주어 직접 표시한다:</span><button class="plain" onclick="mark(${q.n},'정답',${previous})">맞았다</button><button class="plain" onclick="mark(${q.n},'오답',${previous})">틀렸다</button>`
         : `<button class="plain" onclick="if (confirm('채점을 ${t.result === "정답" ? "오답" : "정답"}으로 바로잡을까요? 정정 기록이 남습니다.')) mark(${q.n},'${t.result === "정답" ? "오답" : "정답"}',${previous})">채점이 틀렸다</button>`}</div></div>`;
+}
+function firstLesson(s) {
+  if (s.pending.length) return `<div class="start-study"><strong>선택을 기다리고 있어요</strong>
+    <p>요청 내용을 확인하고 수업을 이어 가세요.</p><button onclick="$('ask').showModal()">요청 확인</button></div>`;
+  if (s.busy && s.busy.channel !== "setup") return `<div class="start-study" role="status">
+    <strong>${esc(s.busy.label)}</strong><p>설명이 준비되면 이곳에 표시돼요. 복습 일정을 물어보면 일정 없이도 계속할 수 있어요.</p></div>`;
+  return `<div class="start-study">
+    <strong>무엇을 공부할까요?</strong>
+    <p>배우고 싶은 내용을 적고 난이도를 골라 보세요. 첫 수업은 쉬운 비유부터 깊이 있는 응용까지 원하는 수준으로 시작할 수 있어요.</p>
+    <div class="action-pair"><button class="primary" onclick="setRoom(''); $('text').focus()"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>질문 쓰기</button>
+    <button onclick="$('srcOpen').click()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>내 자료 추가</button></div></div>`;
+}
+async function changePractice(resume = false) {
+  const id = board.concept, p = board.data.practice;
+  if (resume) {
+    board.pinned.set(id, board.unfinished.get(id));
+    board.unfinished.delete(id);
+  } else {
+    if (p.questions.some(q => !q.attempt && board.drafts.get(p.path + "#" + q.n)?.trim()))
+      board.unfinished.set(id, p.event);
+    board.pinned.delete(id);
+  }
+  board.scene = 3;
+  await refresh();
+  if (board.concept === id && board.scene === 3 && board.data) {
+    $("boardScroll").scrollTop = 0;
+    $("scenes").children[3].focus({preventScroll:true});
+  }
 }
 function boardDraw(s) {
   const b = board.data = s.board;
@@ -1120,21 +1185,23 @@ function boardDraw(s) {
   }
   const mistakes = board.scene === 0 && b?.mistakes?.length ? `<details id="mistakes"><summary>오답 기록 ${b.mistakes.length}건 · 내가 틀린 부분 보기</summary>` +
     b.mistakes.map(m => `<p><span class="dim small">${esc(m.date)}</span><br>${esc(m.text)}</p>`).join("") + "</details>" : "";
-  const html = b ? sceneHtml(b, board.scene) : `<div class="start-study">
-    <strong>무엇을 공부할까요?</strong>
-    <p>배우고 싶은 내용을 적고 난이도를 골라 보세요. 첫 수업은 쉬운 비유부터 깊이 있는 응용까지 원하는 수준으로 시작할 수 있어요.</p>
-    <div class="action-pair"><button class="primary" onclick="setRoom(''); $('text').focus()"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>질문 쓰기</button>
-    <button onclick="$('srcOpen').click()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>내 자료 추가</button></div></div>`;
-  const key = JSON.stringify([b?.concept.id, b?.explanation?.path, b?.practice?.path, board.scene]);
+  const html = b ? sceneHtml(b, board.scene) : firstLesson(s);
+  if (b && board.scene === 3 && b.practice) board.pinned.set(b.concept.id, b.practice.event);
+  $("nextPractice").hidden = !b?.new_practice;
+  $("reviewLesson").hidden = board.scene === 0 || !b?.new_practice || b.explanation?.event !== b.new_practice;
+  const page = board.scene === 3 ? b?.practice?.path : b?.explanation?.path;
+  const key = JSON.stringify([b?.concept.id, page, board.scene]);
   const expanded = board.renderKey === key ? [...document.querySelectorAll(".extraPractice[open]")].map(d => d.dataset.n) : [];
   if (board.renderKey !== key) { delete drawn.boardBody; board.renderKey = key; }
   const keepHistory = $("history")?.open && board.historyConcept === b?.concept.id;
   board.historyConcept = b?.concept.id;
+  const writing = document.activeElement.matches("#boardBody textarea") && board.scene === 3
+    ? document.activeElement : null;
   const changed = draw("boardBody", mistakes + html);
   const make = $("makePractice");
   if (make) {
     make.disabled = s.busy?.label === "확인 문제 만들기" || s.queued > 0;
-    make.textContent = make.disabled ? "준비 중…" : "확인 문제 만들기";
+    make.textContent = make.disabled ? "문제와 정답을 확인하고 있어요…" : "확인 문제 만들기";
   }
   if (!changed) return;
   document.querySelectorAll(".extraPractice").forEach(d => d.open = expanded.includes(d.dataset.n));
@@ -1146,9 +1213,13 @@ function boardDraw(s) {
     box.checked = !board.feedbackOnly.has(key);
     box.onchange = () => box.checked ? board.feedbackOnly.delete(key) : board.feedbackOnly.add(key);
     t.value = board.drafts.get(key) || "";
+    if (writing?.id === t.id && writing.value === t.value) {
+      t.focus({preventScroll:true});
+      t.setSelectionRange(writing.selectionStart, writing.selectionEnd);
+    }
     t.oninput = () => { t.setCustomValidity(""); board.drafts.set(key, t.value); };
   });
-  board.key = (b ? b.concept.id + "|" + (b.explanation?.path ?? "") : "") + "|" + board.scene;
+  board.key = key;
   inkFit();
 }
 function setScene(i) { board.scene = Math.max(0, Math.min(SCENES.length - 1, i)); $("boardScroll").scrollTop = 0; if (board.data) boardDraw(lastState); }
@@ -1160,9 +1231,9 @@ function studyStep(index) {
   setScene([0,1,3].includes(step.scene) ? step.scene : 0);
   $("scenes").children[board.scene]?.focus();
 }
-function openBoard(concept) {
+function openBoard(concept, scene = 0) {
   if (document.body.classList.contains("library")) toggleLibrary(false);
-  if (concept) { board.concept = concept; board.scene = 0; switchRoom(concept); $("boardScroll").scrollTop = 0; }
+  if (concept) { board.concept = concept; board.scene = scene; switchRoom(concept); $("boardScroll").scrollTop = 0; }
   if (matchMedia("(max-width: 680px)").matches) setTab("board");
   refresh();
 }
@@ -1240,6 +1311,11 @@ $("askSel").addEventListener("click", () => {
   if (matchMedia("(max-width: 680px)").matches) setTab("home"); $("text").focus();
 });
 $("quoteDrop").addEventListener("click", () => setQuote(null));
+$("text").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  if (!e.repeat) $("say").requestSubmit();
+});
 $("say").addEventListener("submit", async e => {
   e.preventDefault();
   const input = $("text"), button = e.currentTarget.querySelector("button");
@@ -1338,11 +1414,20 @@ $("srcFiles").addEventListener("change", e => attach([...e.target.files]));
 $("webAdd").addEventListener("click", () => picked.size ? decideMany([...picked], true) : alert("넣을 후보를 먼저 고른다."));
 $("webDrop").addEventListener("click", () => { const rest = lastState.candidates.map(c => c.id).filter(id => !picked.has(id)); if (rest.length && confirm(`고르지 않은 후보 ${rest.length}건을 버릴까요? 같은 주소는 다시 제안하지 않습니다.`)) decideMany(rest, false); });
 $("who").addEventListener("click", meOpen);
-$("meLater").addEventListener("click", () => $("me").close());
+$("me").addEventListener("close", () => {
+  if (!lastState.memory && $("me").returnValue !== "saved") sessionStorage.setItem("sensai-skip-profile", "1");
+});
+$("meLater").addEventListener("click", () => {
+  $("me").close();
+  if (!lastState.memory && !room) $("text").focus();
+});
 $("meSave").addEventListener("click", async () => {
   const r = await fetch("/api/memory", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:$("meName").value, goal:$("meGoal").value, level:$("meLevel").value, style:$("meStyle").value})});
   const j = await r.json(); if (j.error) return $("meMsg").textContent = j.error;
-  $("me").close(); refresh();
+  const first = !lastState.memory;
+  $("me").close("saved");
+  if (first && !room) $("text").focus();
+  refresh();
 });
 $("srcAdd").addEventListener("click", async () => { const j = await post("/api/source", {name:$("srcName").value.trim(), text:$("srcText").value}); if (!j.error) { $("srcName").value = ""; $("srcText").value = ""; $("src").close(); } });
 $("due").addEventListener("click", async () => { const j = await post("/api/due", {}); if (!j.queued) alert("복습일이 된 개념이 없다."); });
@@ -1444,7 +1529,15 @@ setTheme(document.documentElement.dataset.theme);
 $("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
 function tick() { $("clock").textContent = new Date().toLocaleTimeString("ko-KR", {hour12:false}); }
 tick(); setInterval(tick, 1000);
-refresh(); setInterval(refresh, 2000);
+// 처리 중에는 완료된 답을 바로 표시한다. 주기 조회는 서로 겹치지 않게 한다.
+async function pollState() {
+  try { await refresh(); }
+  finally {
+    const working = !document.hidden && $("offline").hidden && (lastState?.busy || lastState?.queued);
+    setTimeout(pollState, working ? 500 : 2000);
+  }
+}
+pollState();
 </script>
 </body>
 </html>

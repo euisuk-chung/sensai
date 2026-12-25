@@ -9,7 +9,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from conftest import with_practice
+from conftest import register_fixture, with_practice
+from sensai import grading
 from sensai.server import ThreadingHTTPServer, make_handler
 
 pytest.importorskip("websockets")
@@ -25,7 +26,8 @@ def test_study_ui(tmp_path, monkeypatch):
     # 저장 요청은 HTTP까지 확인하되 로컬 설정 파일에 접근하지 않는다.
     apply = Mock(return_value=None)
     monkeypatch.setattr("sensai.server.llm_settings.apply", apply)
-    app, _ = with_practice(tmp_path)
+    app, path = with_practice(tmp_path)
+    monkeypatch.setattr(grading, "grade", lambda *_: grading.Grade(grading.WRONG, "model", "실행 주체를 다시 확인해 보세요."))
     plan = "/knowledge/_plans/plan.md"
     file = app.ws.resolve(plan)
     file.parent.mkdir(exist_ok=True)
@@ -42,14 +44,14 @@ steps:
     with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            asyncio.run(_check_ui(server.server_port))
+            asyncio.run(_check_ui(server.server_port, app, path))
         finally:
             server.shutdown()
     apply.assert_called_once()
     assert sorted(apply.call_args.kwargs["keys"].values()) == ["test-model", "test-web"]
 
 
-async def _check_ui(port):
+async def _check_ui(port, app, path):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         debug_port = sock.getsockname()[1]
@@ -85,6 +87,15 @@ async def _check_ui(port):
         assert await js("document.activeElement === $('text') && !!$('text').value")
         await js("$('text').value='초안'; document.querySelector('[data-example]').click()")
         assert await js("$('text').value === '초안'")
+        assert await js("""(() => {
+            const box = document.createElement('div'), fence = String.fromCharCode(96).repeat(3);
+            box.innerHTML = md(['1. 통분','2. 덧셈',fence,'  <b>  1/2',fence].join('\\n'));
+            return box.querySelectorAll('ol li').length === 2 && box.querySelector('pre').textContent === '  <b>  1/2';
+        })()""")
+        assert await js("""(() => {
+            const enter = init => $('text').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true,...init}));
+            return enter({isComposing:true}) && enter({shiftKey:true});
+        })()""")
         # 같은 탭에서 문제와 질문을 작성한 채 창을 반복해서 줄였다가 키운다.
         await js("openBoard('tool-calling'); $('scenes').children[3].click()")
         await wait_for("!!$('ans1')")
@@ -168,6 +179,34 @@ async def _check_ui(port):
         await wait_for("$('offline').hidden")
         assert await js("$('ans1').value === '작성 중인 답' && $('text').value === '질문 초안'")
 
+        # 실제 HTTP 채점과 다음 연습 게시 사이에 다른 답을 입력한다.
+        await js("document.querySelector('#ans1 + .row button').click()")
+        await wait_for("!!document.querySelector('.q.wrong')")
+        assert await js("document.querySelector('.wrong').innerText.includes('애플리케이션')")
+        await js("$('ans2').focus()")
+        await tab.call("Input.insertText", text="다음 풀이")
+        new = path.replace("p.md", "next.md")
+        shutil.copyfile(app.ws.resolve(path), app.ws.resolve(new))
+        register_fixture(app, new)
+        app.store().add_output(new, "evt-next", "practice", "tool-calling")
+        await js("refresh()")
+        await wait_for("!$('nextPractice').hidden")
+        await tab.size(681, 480)
+        assert await js("""document.activeElement === $('ans2') && $('ans2').value==='다음 풀이' &&
+            $('nextPractice').scrollWidth <= $('nextPractice').clientWidth &&
+            board.data.practice.event==='evt-x' && !('answer' in board.data.practice.questions[1])""")
+        await js("document.querySelector('#nextPractice .primary').click()")
+        await wait_for("!!$('history') && board.data.practice.event==='evt-next'")
+        await js("$('history').querySelector('summary').click()")
+        assert await js("""$('history').innerText.includes('작성 중인 답') && $('ans1').value==='' &&
+            $('nextPractice').hidden && !('answer' in board.data.practice.questions[0])""")
+        await js("$('resumePractice').click()")
+        await wait_for("board.data.practice.event==='evt-x' && !$('nextPractice').hidden")
+        assert await js("$('ans2').value==='다음 풀이'")
+        await tab.call("Page.reload")
+        await wait_for("document.querySelector('#concepts .toc') !== null")
+        assert await js("!$('me').open")
+
 
 async def check_layout(tab, width, height, *, library=False):
     """창 크기를 바꾼 다음 프레임에서 실제 패널 위치와 조작 영역을 확인한다."""
@@ -185,7 +224,7 @@ async def check_layout(tab, width, height, *, library=False):
             board: !!$('boardBody').offsetWidth,
             library: !!$('studyPanels').offsetWidth,
             tabs: new Set(visible('#scenes button').map(el => el.offsetTop)).size,
-            fields: forms.every(f => f.querySelector('input').offsetHeight === f.querySelector('button').offsetHeight),
+            fields: forms.every(f => f.querySelector('input,textarea').offsetHeight === f.querySelector('button').offsetHeight),
             overflow: visible(controls).filter(el => el.scrollWidth > el.clientWidth+1).map(el => el.id || el.className),
             actions: visible('#say button, #lessonLevel, #srcOpen, #studyToggle').every(el => {
                 const r = el.getBoundingClientRect();

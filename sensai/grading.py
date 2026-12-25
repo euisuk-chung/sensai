@@ -89,14 +89,15 @@ def by_code(expected: str, answer: str) -> Grade | None:
 def grade(ws: Workspace, question: str, expected: str, explanation: str, answer: str, ask=None) -> Grade:
     if not all(part.strip() for part in (question, expected, explanation)):
         return Grade(UNGRADED, "code", "문제, 정답 또는 해설이 비어 있어 채점하지 않았어요.")
-    from sensai.lesson_review import BLANK, conflict, is_cloze
+    from sensai.lesson_review import BLANK, cloze_term, conflict, is_cloze
     if conflict(expected, explanation):
         return Grade(UNGRADED, "code", "정답과 해설이 일치하지 않아 채점을 중단했어요.")
     if is_cloze(question):
         sentence = question.split(". ", 1)[1]
         if sentence.replace(BLANK, expected) != explanation:
             return Grade(UNGRADED, "code", "답을 넣어도 원문이 복원되지 않아 채점을 중단했어요.")
-        if answer.strip() == expected.strip():
+        # 이전 버전으로 출제된 영문 빈칸에서도 조사 없이 쓴 답을 인정한다.
+        if answer.strip() in {expected.strip(), cloze_term(expected.strip())}:
             return Grade(RIGHT, "code", "빈칸에 넣은 말이 원문과 일치해요.")
         return Grade(WRONG, "code", "원문의 빈칸과 달라요. 해설에서 빈칸 앞뒤의 표현을 비교해 보세요.")
     fixed = by_code(expected, answer)

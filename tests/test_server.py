@@ -145,7 +145,7 @@ def test_reply_says_what_a_rejection_applied_to(tmp_path):
         "message": "준비했어요.", "outputs": [], "complete": True,
         "approvals": [{"tool": "update_calendar", "args": {}, "human": "reject"}]}}
     said = app._reply(record)
-    assert "캘린더에 넣지 않았어요" in said and "설명과 문제는 그대로" in said
+    assert "캘린더에 넣지 않았어요" in said and "문제" not in said
     record["execution"]["approvals"][0]["human"] = "approve"
     assert "캘린더에 넣었어요" in app._reply(record)
 
@@ -476,3 +476,47 @@ def test_false_positive_model_cannot_override_source_negation(tmp_path, monkeypa
     assert app.solve(path, 1, "모델이 함수를 직접 실행해서 결과를 가져와요.") is None
     wait_idle(app)
     assert app.attempts[-1]["result"] == grading.UNGRADED and not app.state()["records"]
+
+
+def test_first_free_question_waits_for_approval_before_publication(ws, monkeypatch):
+    from sensai import classify
+    from sensai.agents import playbooks
+    from sensai.events.ingest import Verdict
+    from conftest import event
+    from test_pending import fake_pipeline
+
+    fake_pipeline(monkeypatch, ws)
+    topic = classify.named_topic(ws, "분수 덧셈")
+    monkeypatch.setattr(classify, "route", lambda *_: topic)
+    app = App(ws.root)
+    question = "분수 두 개를 어떻게 더해?"
+    assert app.chat_message(question) is None
+    wait_idle(app)
+    state = app.state()
+    request, = state["pending"]
+    assert request["title"] == "분수 덧셈"
+    assert state["board"] is None and topic.concept not in [c["id"] for c in state["concepts"]]
+    reopened = App(ws.root)
+    assert reopened.board(topic.concept) is None
+    reopened.answer(request["event"], "reject")
+    wait_idle(reopened)
+    state = reopened.state()
+    assert state["board"]["explanation"] and not state["calendar"]
+    assert state["chat"][-1]["asked_in"] == "free"
+    assert not any(request["event"] in m["text"] for m in state["chat"])
+    check = event("p", "practice_requested", concept=topic.concept)
+    book = playbooks.build(check, Verdict(True), ws, reopened.store())
+    assert question == book.extra["practice_focus"] and question in book.examiner_prompt
+
+
+def test_fallback_lesson_only_advertises_published_material(tmp_path):
+    from sensai import knowledge
+
+    app, _ = with_practice(tmp_path)
+    note = app.board()["explanation"]["path"]
+    knowledge.stamp(app.ws.resolve(note), {"hide_diagram": True})
+    board = app.board()
+    assert not board["diagram"] and not board["explanation"]["skill"] and board["explanation"]["excerpt"]
+    said = app._reply({"action": "act", "reason": "", "decided_by": "model", "execution": {
+        "message": "기차 비유를 준비했어요.", "outputs": [note], "analogy_source": "원문"}})
+    assert "기차" not in said and "개념 노트" in said

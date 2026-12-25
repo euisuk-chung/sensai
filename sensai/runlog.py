@@ -21,13 +21,14 @@ def tool_calls(messages: list) -> list[dict[str, Any]]:
             continue
         for c in m.tool_calls or []:
             args = {k: (v if len(str(v)) <= 200 else str(v)[:200] + "…") for k, v in c["args"].items()}
-            calls.append({"tool": c["name"], "args": args, "status": status.get(c["id"], "pending")})
+            calls.append({"tool": c["name"], "args": args, "status": status.get(c["id"], "pending"),
+                          **({"by": "code"} if m.response_metadata.get("sensai_planned") else {})})
     return calls
 
 
 def ai_count(messages: list) -> int:
     """이 스레드에서 모델이 답한 횟수(서브에이전트 안의 호출은 빼고)."""
-    return sum(isinstance(m, AIMessage) for m in messages)
+    return sum(isinstance(m, AIMessage) and not m.response_metadata.get("sensai_planned") for m in messages)
 
 
 def read_paths(messages: list) -> set[str]:
