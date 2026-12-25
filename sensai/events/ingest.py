@@ -20,7 +20,7 @@ from sensai.workspace import Workspace
 # 인사·감사처럼 학습 상태와 무관한 짧은 말. 분야와 무관한 표현만 둔다.
 CHATTER = re.compile(
     r"^(안녕|안녕하세요|좋은 ?아침|고마워|고맙습니다|감사합니다|감사해요|수고했어|잘 ?부탁해|"
-    r"hi|hello|thanks|thank you|good morning)[\s\S]{0,20}$",
+    r"hi|hello|thanks|thank you|good morning)[\s,.!~]*(?:(?:오늘도? ?)?잘 ?부탁해[요!~. ]*)?$",
     re.IGNORECASE,
 )
 CHATTER_MAX_CHARS = 30
@@ -94,6 +94,8 @@ def ingest(event: Event, ws: Workspace, store: Store) -> Verdict:
         result = event.changes.get("result")
         if result != WRONG:
             return hold(f"채점 결과가 {result}이다. 틀린 것이 없어 설명과 연습을 늘리지 않는다.", "not_wrong", content_hash)
+        if event.changes.get("followup") is False:
+            return hold("해설만 보기로 선택해 답과 채점만 남겼어요. 추가 연습은 만들지 않아요.", "feedback_only", content_hash)
         # 기록으로 정해지는 상태는 코드가 고친다: 새 오답을 개념 노트의 오개념으로 올린다
         concept.meta.setdefault("misconceptions", []).append(
             {"event": event.id, "at": event.date, "text": event.text.strip(), "status": knowledge.VALID}
@@ -158,6 +160,8 @@ def ingest(event: Event, ws: Workspace, store: Store) -> Verdict:
         concept_id = old.get("concept")
         event.concept = concept_id
         store.mark_corrected(target["id"], event.id)
+        if old.get("changes", {}).get("followup") is False:
+            return hold("채점 기록만 바로잡았어요. 해설만 선택한 문제예요.", "feedback_only")
         # 기록으로 정해지는 상태는 코드가 고친다: 그 기록에서 나온 오개념을 '정정됨'으로
         concept = knowledge.find_concept(ws, concept_id or "")
         fixed = added = 0
@@ -221,6 +225,20 @@ def ingest(event: Event, ws: Workspace, store: Store) -> Verdict:
             facts=[f"프로필 변경: {k} {a!r} → {b!r}" for k, (a, b) in diff.items()],
             context={"diff": {k: list(v) for k, v in diff.items()}},
         )
+
+    if event.type == "practice_requested":
+        from sensai import lesson_review
+
+        concept = knowledge.find_concept(ws, event.concept or "")
+        if not concept:
+            return hold("먼저 개념 노트를 만들어 주세요.", "missing_target")
+        active = store.active_outputs("practice", concept.id)
+        file = ws.resolve(active[-1]["path"]) if active else None
+        if file and file.is_file() and lesson_review.approved(
+                ws, store, active[-1]["path"], concept.id, knowledge.read_note(file)[1]):
+            return hold("검수를 마친 문제가 이미 있어요. 문제 탭에서 풀어 보세요.", "practice_ready")
+        store.add_event(event, None, "pending")
+        return Verdict(True, facts=["학생이 직접 확인 문제를 요청했다. 현재 풀 수 있는 검수된 문제가 없다."])
 
     if event.type == "review_due":
         concept = knowledge.find_concept(ws, event.concept or "")

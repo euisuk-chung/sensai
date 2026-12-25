@@ -32,4 +32,4 @@ def test_model_choice_is_checked_against_the_list(ws, monkeypatch):
 def test_deeper_request_fixes_the_level_one_step_up(ws, store):
     q = event("e1", "question", concept="tool-calling", text="더 깊게", changes={"level_shift": 1})
     book = playbooks.build(q, ingest(q, ws, store), ws, store)
-    assert book.extra["level_fixed"] == "전문가" and book.extra["level_ceiling"] is None
+    assert book.extra["level_fixed"] == "전문가"

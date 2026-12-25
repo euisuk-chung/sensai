@@ -348,6 +348,12 @@
   #mistakes, .q, .start-study, .note, .ask2 { border-radius:8px; }
   #mistakes summary, #history summary { min-height:var(--compact); line-height:var(--compact); }
   .start-study { padding:20px; }
+  .level-picker { grid-column:1 / -1; display:flex; gap:8px; align-items:center; color:var(--dim); }
+  .level-picker select { width:0; padding:5px 8px; min-height:var(--compact); font-size:inherit; }
+  .level-picker select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .feedback-choice { display:flex; align-items:center; gap:6px; cursor:pointer; margin-right:auto; }
+  .feedback-choice input { width:16px; height:16px; margin:0; }
+  .question-example button + button { margin-top:6px; }
   .question-example { margin-top:16px; }
   .question-example button { width:100%; text-align:left; justify-content:space-between; padding:12px; color:var(--accent); background:var(--soft); }
   .question-example .small { margin-bottom:6px; }
@@ -432,6 +438,11 @@
     .talkhint { display:none; }
     #chips { padding-top:8px; }
     form.say { padding-block:8px; }
+    .q { padding:8px 10px; }
+    .q textarea { height:56px; min-height:56px; margin-top:4px; }
+    .q .row { margin-top:4px; }
+    .question-example { margin-top:8px; }
+    .question-example button { padding:6px 10px; }
     .btop { margin-bottom:8px; padding-bottom:8px; gap:4px 8px; }
     #boardWrap { padding-block:8px 16px; }
   }
@@ -523,7 +534,7 @@
     <section class="toc-sec"><h2><svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>개념 <span class="dim">개념별 대화방</span></h2><div class="body">
       <div class="toc" id="roomFree" title="개념이 없는 말과 새로 배울 것을 묻는 방" onclick="setRoom('')"><span class="t">자유 질문<div class="dim small">인사, 웹에서 찾기, 새로 배울 것</div></span></div>
       <div id="concepts"></div>
-      <form class="newc input-action" id="newConcept"><input type="text" id="newName" aria-label="새 개념" placeholder="배우고 싶은 개념" autocomplete="off" maxlength="60"><button class="plain"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>배우기</button></form>
+      <form class="newc input-action" id="newConcept"><label class="level-picker small">난이도<select id="newLevel" aria-label="시작 난이도"></select></label><input type="text" id="newName" aria-label="새 개념" placeholder="배우고 싶은 주제" autocomplete="off" maxlength="60"><button class="plain"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>배우기</button></form>
     </div></section>
     <section class="srcs"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>자료 <span class="dim" id="srcWhat"></span></h2><div class="body">
       <div class="srctools"><span class="small" id="sources" style="flex:1"></span><button class="plain" id="srcAll" title="자료함의 자료를 모두 이 개념이 참조하게 한다">전체 선택</button><button class="plain" id="srcNone" title="이 개념의 근거를 모두 뺀다">전체 해제</button></div>
@@ -538,7 +549,7 @@
       <div class="body" id="chat"></div>
       <div id="quoteBar" hidden><span id="quoteText"></span><button class="plain" id="quoteDrop" aria-label="인용 빼기" title="인용을 뺀다"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <div class="quick" role="group" aria-label="이어서 공부하기" id="chips"></div>
-      <form class="say input-action" id="say"><input type="text" id="text" aria-label="질문" maxlength="2000" placeholder="질문한다" autocomplete="off"><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
+      <form class="say input-action" id="say"><label class="level-picker small">난이도<select id="lessonLevel" aria-label="질문 난이도"></select></label><input type="text" id="text" aria-label="질문" maxlength="2000" placeholder="질문한다" autocomplete="off"><button class="primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>보내기</button></form>
     </section>
   </div>
 </main>
@@ -607,10 +618,10 @@
     </div>
     <div data-sp="help" class="help" hidden>
       <h3>SensAI는 무엇인가요</h3>
-      <p><b>내 자료로, 내 수준에 맞춰, 내가 틀린 곳을 기억하고 가르치는 개인 선생님</b>입니다.</p>
-      <p>AI와 나눈 긴 대화에서 틀린 부분을 찾고, 배운 내용을 정리하고, 다음 질문을 이어 가기 어려울 때 개념 하나를 골라 보세요.</p>
+      <p><b>내가 고른 주제를 원하는 난이도로 가르치는 개인 AI 튜터</b>입니다.</p>
+      <p>처음 배우는 내용은 가벼운 예시로 시작하고, 잘 아는 주제는 조건을 바꿔 가며 더 깊이 살펴보세요. 주제마다 질문과 자료, 마지막 수업의 난이도가 따로 남습니다.</p>
       <ul>
-        <li><b>틀린 부분을 다시 봅니다.</b> 칠판의 설명에서 오답 기록을 펼치면 이 개념에서 틀린 내용과 날짜가 보입니다.</li>
+        <li><b>오답을 다시 살펴볼 수 있어요.</b> 칠판의 설명에서 오답 기록을 펼치면 이 개념에서 틀린 내용과 날짜가 보입니다.</li>
         <li><b>배운 내용을 정리합니다.</b> 칠판에서 도식과 한 장 요약을 살펴보고 확인 문제를 풀어 보세요.</li>
         <li><b>막힌 대목을 짚어 묻습니다.</b> 문장을 선택해 질문에 인용하면 해당 개념의 대화방에서 이어서 물을 수 있습니다.</li>
       </ul>
@@ -619,17 +630,17 @@
       <ul>
         <li><b>개념과 자료</b>는 왼쪽에 있습니다. 좁은 창에서는 상단의 <b>개념·자료</b>, 휴대폰에서는 아래 <b>개념</b> 탭을 누르세요.</li>
         <li><b>칠판</b>에서 설명, 도식, 요약, 문제를 오갈 수 있습니다.</li>
-        <li><b>대화</b>는 개념마다 방이 따로 있습니다. 처음 묻는 주제는 자유 질문에서 시작하세요.</li>
+        <li><b>대화</b>는 개념마다 방이 따로 있습니다. 새 주제는 자유 질문에서 시작하세요. 난이도를 고르면 다음 질문과 추가 연습에도 그 주제의 난이도가 이어집니다.</li>
         <li>일정, 기록, 설정, 사용법은 위쪽 메뉴나 휴대폰의 <b>더보기</b>에서 열 수 있습니다.</li>
       </ul>
       <h3>이렇게 써 보세요</h3>
       <div class="sc"><b>1. 처음 시작하기</b>처음 열면 세 가지를 묻습니다: 뭐라고 부를지, 무엇을 배우려는지, 지금 수준. 이 답이 설명의 수준과 말투의 기준이 됩니다. 나중에 <b>설정</b>에서 고칩니다.</div>
-      <div class="sc"><b>2. 새 개념 배우기</b>개념 목록 아래에 이름을 적고 <b>배우기</b>를 누릅니다. 선생님이 개념 노트를 만들고 칠판에 설명, 도식, 한 장 요약, 확인 문제를 적습니다. 복습 일정을 캘린더에 넣을지는 승인 카드로 묻습니다.</div>
+      <div class="sc"><b>2. 새 개념 배우기</b>개념 목록 아래에서 난이도를 고르고 주제 이름을 적은 뒤 <b>배우기</b>를 누르세요. 프로필 목표에 없는 주제도 배울 수 있어요. 첫 수업에서 노트와 설명을 준비합니다. 배운 내용을 확인하려면 <b>문제 → 확인 문제 만들기</b>를 누르세요. 복습 일정을 캘린더에 넣을지는 승인 카드로 묻습니다.</div>
       <div class="sc"><b>3. 이해가 안 될 때</b>대화에서 <b>더 쉽게</b>를 누르거나, 칠판에서 모르는 문장을 <b>끌어서 고르고 "이 부분 질문하기"</b>를 누릅니다. 문장을 선택하면 질문 입력창에 인용이 붙습니다. 질문을 적고 보내세요.</div>
-      <div class="sc"><b>4. 문제를 풀고 틀렸을 때</b>칠판의 <b>문제</b> 장에서 답을 내면 채점과 정답, 해설이 보입니다. 오답은 개념별로 기록합니다. 근거를 확인한 경우 그 오해를 다루는 추가 연습을 준비합니다. 채점이 잘못됐으면 <b>채점이 틀렸다</b>로 바로잡습니다. 바로잡으면 그 오해 기록도 정정됩니다.</div>
+      <div class="sc"><b>4. 문제를 풀고 틀렸을 때</b>칠판의 <b>문제</b> 장에서 답을 내면 채점과 정답, 해설이 보입니다. 제출 전 <b>틀리면 추가 연습</b>을 끄면 답과 채점만 저장합니다. 켜 두면 오답을 개념별로 기록하고 같은 난이도로 새 설명과 연습을 준비합니다. 채점이 잘못됐으면 <b>채점이 틀렸다</b>로 바로잡습니다. 바로잡으면 그 오해 기록도 정정됩니다.</div>
       <div class="sc"><b>5. 내 자료로 배우기</b>자료 패널의 <b>직접 추가</b>로 파일(.md, .txt, .pdf)을 넣거나 <b>웹에서 추가</b>로 후보를 골라 넣습니다. 네모를 채운 자료가 그 개념의 근거입니다. 자료가 많으면 질문과 가까운 대목만 추려 읽습니다.</div>
       <div class="sc"><b>6. 복습과 일정</b>복습할 때가 된 개념이 있으면 화면 위에 <b>오늘 할 일</b>이 뜹니다. <b>일정</b>의 달력에서 배운 날과 복습 예정일을 봅니다. 이미 익힌 개념은 복습 문제를 만들지 않습니다.</div>
-      <div class="sc"><b>7. 선생님과 설정 바꾸기</b><b>설정</b>의 "말로 바꾸기"에 적습니다: "스파르타로 바꿔 줘", "하루 20분으로", "수준을 입문으로". 바꾼 것은 되돌릴 수 있습니다.</div>
+      <div class="sc"><b>7. 선생님과 설정 바꾸기</b><b>설정</b>의 "말로 바꾸기"에 적습니다: "스파르타로 바꿔 줘", "하루 20분으로", "난이도를 기초로". 바꾼 것은 되돌릴 수 있습니다.</div>
       <div class="sc"><b>8. 왜 그렇게 했는지 확인하기</b>칠판의 <b>이 설명의 근거 보기</b>나 <b>기록</b>에서 무엇을 읽고 왜 그렇게 판단했는지를 봅니다. 기록에서 <b>이 기록의 결과물 취소</b>를 누르면 해당 기록의 결과물이 모두 취소되고 그때 추가한 캘린더 일정도 빠집니다.</div>
       <h3>자주 묻는 것</h3>
       <ul>
@@ -676,8 +687,8 @@
     <input type="text" id="meName" maxlength="20" autocomplete="off" placeholder="이름이나 별명">
     <label for="meGoal">2. 무엇을, 어디까지 배우고 싶으세요?</label>
     <textarea id="meGoal" maxlength="300" placeholder="예: 어떤 분야의 핵심 개념을 남에게 설명할 수 있을 만큼"></textarea>
-    <label for="meLevel">3. 지금은 어느 정도 알고, 어떤 설명이 편하세요?</label>
-    <div style="display:flex; gap:8px; flex-wrap:wrap"><select id="meLevel" style="flex:0 0 130px"></select><input type="text" id="meStyle" maxlength="100" autocomplete="off" placeholder="편한 설명 방식 (예: 예시 위주)" style="flex:1 1 200px"></div>
+    <label for="meLevel">3. 어떤 설명으로 시작할까요? 주제마다 바꿀 수 있어요.</label>
+    <div style="display:flex; gap:8px; flex-wrap:wrap"><select id="meLevel" style="flex:1 1 185px"></select><input type="text" id="meStyle" maxlength="100" autocomplete="off" placeholder="편한 설명 방식 (예: 예시 위주)" style="flex:1 1 200px"></div>
     <div style="display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:16px"><span class="small" id="meMsg"></span><button class="primary" id="meSave">저장하고 시작하기</button></div>
   </div>
 </dialog>
@@ -730,11 +741,27 @@ function toggleLibrary(open) {
   if (!open) inkFit();
 }
 $("studyToggle").onclick = () => toggleLibrary(!document.body.classList.contains("library"));
+const levelName = level => lastState?.level_names?.[level] || level;
+const levelHints = {ELI5:"비유로", 입문:"예시부터", 전공자:"원리와 근거", 전문가:"조건과 한계"};
+function levelOptions(levels, selected) {
+  return levels.map(l => `<option value="${esc(l)}" ${l === selected ? "selected" : ""}>${esc(levelName(l))} · ${esc(levelHints[l])}</option>`).join("");
+}
+function updateLevels(s) {
+  const base = s.profile.level || "입문", current = s.concepts.find(c => c.id === room)?.level;
+  for (const id of ["lessonLevel", "newLevel"]) {
+    const picker = $(id), useLast = id === "lessonLevel" && current;
+    if (!picker.options.length) picker.innerHTML = '<option value=""></option>' + levelOptions(s.levels);
+    const label = useLast ? "이어서 · " + levelName(current) : "새 주제 · " + levelName(base);
+    if (picker.options[0].text !== label) picker.options[0].text = label;
+  }
+}
 const drafts = new Map();
 function switchRoom(id) {
   if (room === id) return;
-  if (room !== null) drafts.set(room, {value:$("text").value, quote:quoted});
+  if (room !== null) drafts.set(room, {value:$("text").value, quote:quoted, level:$("lessonLevel").value});
   room = id;
+  updateLevels(lastState);
+  $("lessonLevel").value = drafts.get(id)?.level || "";
   $("text").value = drafts.get(id)?.value || "";
   renderQuote(drafts.get(id)?.quote || null);
 }
@@ -771,11 +798,12 @@ async function refresh() {
   const titles = Object.fromEntries(s.concepts.map(c => [c.id, c.title])), cur = s.board ? s.board.concept.id : "";
   if (room === null) switchRoom(cur);
   if (room && !titles[room]) switchRoom("");
+  updateLevels(s);
   if (!board.concept && cur) board.concept = cur;
   for (const kind of ["rec"]) document.querySelectorAll(`#${kind}Scope button`).forEach(b => { selectChoice(b, (cur ? view[kind] : "all") === b.dataset.s); b.disabled = !cur && b.dataset.s === "concept"; });
   $("gConcepts").textContent = s.concepts.length;
   $("gSources").textContent = s.sources.length;
-  draw("meRows", [["호칭", s.profile.honorific], ["수준", s.profile.level], ["설명 방식", s.profile.explanation_style], ["하루", (s.profile.daily_minutes ?? "?") + "분"], ["목표", s.profile.goal], ["선생님", s.persona.name]]
+  draw("meRows", [["호칭", s.profile.honorific], ["기본 난이도", levelName(s.profile.level)], ["설명 방식", s.profile.explanation_style], ["하루", (s.profile.daily_minutes ?? "?") + "분"], ["목표", s.profile.goal], ["선생님", s.persona.name]]
     .map(([k, v]) => `<div><span>${k}</span><span>${esc(v ?? "없음")}</span></div>`).join(""));
   $("planTitle").textContent = s.plan && s.plan.date !== s.today ? "최근 수업 계획" : "오늘의 수업";
   draw("plan", s.plan ? `<div class="dim small">${esc(s.plan.date)}${s.plan.minutes ? ` · <b>총 ${s.plan.minutes}분</b>` : ""}</div>` + (Array.isArray(s.plan.steps) && s.plan.steps.length ? s.plan.steps.map((step,i) =>
@@ -797,8 +825,8 @@ async function refresh() {
   calDraw(s);
   // 대화와 칠판의 관계: 지금 무엇에 대해 말하는지, 그 자리에서 바로 할 수 있는 말
   $("talkWhat").textContent = room ? titles[room] : "자유 질문";
-  $("text").placeholder = quoted ? "빈칸으로 보내면 쉽게 설명합니다" : room ? "이 개념에 대해 질문하세요" : "무엇을 배우고 싶나요?";
-  draw("chips", room && s.board && s.board.concept.id === room ? followHtml() : "");
+  $("text").placeholder = quoted ? ($("lessonLevel").value ? "고른 난이도로 설명합니다" : "빈칸으로 보내면 쉽게 설명합니다") : room ? "이 개념에 대해 질문하세요" : "무엇을 배우고 싶나요?";
+  draw("chips", room && s.board && s.board.concept.id === room ? followHtml(s.board) : "");
   // 자료: 칠판에 올린 개념이 어느 자료를 근거로 하는지(코드가 정한 목록)와, 지금의 설명이 실제로 읽은 것
   const basis = new Set(s.board ? s.board.sources : []);
   $("srcWhat").textContent = s.board ? s.board.concept.title : "";
@@ -831,12 +859,14 @@ async function refresh() {
     $("chat").innerHTML = lines.map(m => `<div class="msg ${m.role} ${esc(m.action ?? "")}"><div class="who">${m.role === "user" ? "나" : "SensAI" + trace(m)}${where(m)}</div><div class="bubble md">${m.quote ? `<div class="quoted">칠판에서: “${esc(m.quote)}”</div>` : ""}${md(m.text)}${m.board ? `<div style="margin-top:6px"><button class="plain" onclick="openBoard('${esc(m.board)}')">칠판에서 보기 ▸</button></div>` : ""}</div></div>`).join("")
       || `<div class="dim">${esc(s.profile.honorific ? s.profile.honorific + ", " : "")}${scoped
           ? "이 방에서 물어보면 ‘" + esc(titles[room]) + "’에 질문이 남습니다."
-          : "새 주제는 여기서 물어보세요. 복습할 때는 개념 목록에서 지난 수업을 고르세요."}</div>
+          : "무엇을 배우고 싶나요? 궁금한 내용과 어디까지 해 보고 싶은지 알려 주세요."}</div>
         <div class="question-example"><div class="small dim">예시를 누르면 입력창에서 수정할 수 있어요.</div>
-          <button type="button" data-example>${scoped ? "이 개념을 일상 속 예로 설명해 줘." : "함수 호출이 뭔지 쉬운 예로 설명해 줘."}<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          ${(scoped ? ["이 개념을 일상 속 예로 설명해 줘.", "조건이 달라지면 어떻게 되는지 비교해 줘."] :
+            ["분모가 다른 분수의 크기를 비교하고 싶어.", "시에서 화자의 마음을 찾는 법을 알려 줘.", "달의 모양이 왜 바뀌는지 설명하고 싶어."])
+            .map(text => `<button type="button" data-example>${esc(text)}<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>`).join("")}
         </div>`;
     $("chat").insertAdjacentHTML("beforeend", '<div class="msg typing" id="typing" hidden><div class="who">SensAI</div><div class="bubble"></div></div>');
-    $("chat").scrollTop = $("chat").scrollHeight;
+    $("chat").scrollTop = lines.length ? $("chat").scrollHeight : 0;
   }
   setupDraw(s);
   const typing = $("typing");      // 기다리는 동안 무엇을 하고 있는지 대화에 보인다(실제 상태와 걸린 시간)
@@ -951,9 +981,9 @@ function calMove(n) { cal.m += n; if (cal.m < 1) { cal.m = 12; cal.y--; } if (ca
 function showRecord(event) {          // 칠판의 설명을 만든 실행 기록을 연다
   show("이 설명의 근거 · " + event, "/api/record?event=" + encodeURIComponent(event));
 }
-function followHtml() {          // 칠판의 설명에 이어서 할 수 있는 말. 누르면 대화로 보내고, 답은 칠판에 새로 적힌다
+function followHtml(b) {          // 칠판의 설명에 이어서 할 수 있는 말. 누르면 대화로 보내고, 답은 칠판에 새로 적힌다
   return `<button class="plain" onclick="sayNow('더 쉽게 설명해 줘')">더 쉽게</button><button class="plain" onclick="sayNow('더 깊게 설명해 줘')">더 깊게</button>` +
-    `<button class="plain" onclick="sayNow(board.data.concept.title + '의 예를 하나 더 들어서 설명해 줘')">예를 하나 더</button><button class="plain practice-link" onclick="openBoard(); setScene(3)">문제 풀기</button>`;
+    `<button class="plain" onclick="sayNow(board.data.concept.title + '의 예를 하나 더 들어서 설명해 줘')">예를 하나 더</button><button class="plain practice-link" onclick="openBoard(); setScene(3)">${b.practice ? "문제 풀기" : "확인 문제"}</button>`;
 }
 function sayNow(text) { switchRoom(board.data.concept.id); post("/api/chat", {text, concept:room}); if (matchMedia("(max-width: 680px)").matches) setTab("home"); }
 function askHtml(r) {            // 승인 카드가 묻는 것. 답은 이 일에만 걸리고, 설명과 문제는 답과 상관없이 만들어진다
@@ -980,13 +1010,13 @@ function meOpen() {
   const p = lastState.profile, known = lastState.memory;
   $("meSave").textContent = known ? "변경사항 저장" : "저장하고 시작하기";
   $("me").querySelector(".bar span").textContent = known ? "내 학습 정보 수정" : "나에게 맞는 첫 수업 준비하기";
-  $("meLevel").innerHTML = lastState.levels.map(l => `<option value="${esc(l)}" ${l === p.level ? "selected" : ""}>${esc(levelName(l))}</option>`).join("");
+  $("meLevel").innerHTML = levelOptions(lastState.levels, p.level || "입문");
   $("meName").value = known ? String(p.honorific ?? "").replace(/\s*님$/, "") : ""; $("meGoal").value = known ? p.goal ?? "" : "";
   $("meStyle").value = known ? p.explanation_style ?? "" : ""; $("meMsg").textContent = ""; $("me").showModal(); $("meName").focus();
 }
 // 칠판: 한 개념의 설명 → 도식 → 한 장 요약 → 문제. 내용은 전부 /api/state의 board에서 온다
 const SCENES = ["설명", "도식", "요약", "문제"];
-const board = { concept:"", scene:0, data:null, key:"", ink:{}, sent:{}, drafts:new Map(), chalk:0 };
+const board = { concept:"", scene:0, data:null, key:"", ink:{}, sent:{}, feedbackOnly:new Set(), drafts:new Map(), chalk:0 };
 function wrapText(text, width) {            // 도식의 항목을 폭에 맞게 여러 줄로 나눈다
   const cw = ch => ch.charCodeAt(0) > 255 ? 14 : 8, total = [...text].reduce((n, ch) => n + cw(ch), 0);
   width = total / Math.ceil(total / width) + 8;      // 마지막 줄에 한두 글자만 남지 않게 고르게 나눈다
@@ -1027,20 +1057,19 @@ function diagram(edges) {                   // 화살표 목록을 층으로 놓
   const width = W + (back ? 40 + back * 22 : 0);
   return `<svg class="dg" viewBox="0 0 ${width} ${y - 30}" role="img" aria-label="도식">${out}</svg>`;
 }
-const levelName = level => level === "ELI5" ? "아주 쉽게" : level;
 const skillNames = {"explain-by-analogy":"비유로 설명", "worked-example":"예제 풀이", "misconception-repair":"오해 바로잡기",
-  "deepen-with-tradeoffs":"장단점 비교", "retrieval-practice":"떠올리기 연습", "distractor-from-misconception":"오답 구분",
+  "deepen-with-tradeoffs":"원리와 근거", "retrieval-practice":"떠올리기 연습", "distractor-from-misconception":"오답 구분",
   "summarize-for-goal":"목표별 요약", "time-boxed-plan":"시간별 계획"};
 function sceneHtml(b, scene) {
   const e = b.explanation;
   if (scene === 0) {
     if (!e) return `<div class="dim small">저장된 개념 노트입니다. 대화방에서 질문하면 이곳에서 설명과 도식, 요약을 볼 수 있습니다.</div><div class="write">${md(b.note)}</div>`;
     return `<div class="bmeta"><span class="pill act">${esc(levelName(e.level))}</span>${e.skill ? `<span class="pill code" title="${esc(e.skill)}">${esc(skillNames[e.skill] || e.skill)}</span>` : ""}<span class="dim small">${esc(e.date)}</span><button onclick="showRecord('${esc(e.event)}')" title="무엇을 읽고 왜 이렇게 가르쳤는지: 실행 기록 ${esc(e.event)}"><svg class="icon" aria-hidden="true"><use href="#i-proof"/></svg>이 설명의 근거 보기</button>
-      <span class="dim small" style="flex-basis:100%">읽은 자료: ${b.read.length ? b.read.map(r => esc(r.split("/").pop())).join(", ") : "없음(자료 밖 지식)"}</span></div>
+      <span class="dim small" style="flex-basis:100%">읽은 자료: ${b.read.length ? b.read.map(r => esc(r.split("/").pop())).join(", ") : "없음 · AI가 설명한 내용은 교재와 대조해 주세요."}</span></div>
       <div class="write">${md(e.text)}${e.limit ? `<div class="note"><b>비유가 맞지 않는 지점</b>${md(e.limit)}</div>` : ""}${e.check ? `<div class="ask2"><b>스스로 확인</b>${md(e.check)}</div>` : ""}</div>
-      <div class="follow"><div class="quick" role="group" aria-label="이어서 공부하기">${followHtml()}</div><span class="dim small">모르는 문장을 선택하면 그 부분을 인용해 질문할 수 있습니다.</span></div>`;
+      <div class="follow"><div class="quick" role="group" aria-label="이어서 공부하기">${followHtml(b)}</div><span class="dim small">모르는 문장을 선택하면 그 부분을 인용해 질문할 수 있습니다.</span></div>`;
   }
-  if (scene === 1) return b.diagram.length ? diagram(b.diagram) + `<div class="dim small" style="text-align:center; margin-top:8px">설명 노트의 순서대로 화살표를 따라가세요.</div>`
+  if (scene === 1) return b.diagram.length ? diagram(b.diagram) + `<div class="dim small" style="text-align:center; margin-top:8px">화살표를 따라 내용이 어떻게 연결되는지 확인하세요.</div>`
     : '<span class="dim">이 설명에는 도식이 없다.</span>';
   if (scene === 2) { const c = b.card, rows = [["핵심", c["핵심"]], ["예", c["예"]], ["흔한 오해", c["흔한 오해"]]].filter(r => r[1]);
     return rows.length ? `<div class="write">` + rows.map(([k, v]) => `<div class="cardrow ${k === "흔한 오해" ? "miss" : ""}"><b>${k}</b><span>${esc(v)}</span></div>`).join("") + "</div>" : '<span class="dim">이 설명에는 한 장 요약이 없다.</span>'; }
@@ -1048,7 +1077,10 @@ function sceneHtml(b, scene) {
   const history = b.previous_answers.length ? `<details id="history"><summary>이전 답안과 해설 · 최근 ${b.previous_answers.length}개</summary>` +
     b.previous_answers.map((q, i) => questionHtml(q, i)).join("") + "</details>" : "";
   const notice = b.practice_incomplete ? '<p class="dim small">문항과 근거를 다시 검수해야 해요. 새 문제를 요청해 주세요.</p>' : "";
-  if (!p) return history + notice + '<span class="dim">지금 풀 수 있는 문제가 없습니다. 설명을 다시 요청하거나 이전 답안을 확인하세요.</span>';
+  if (!p) return history + notice + `<div class="start-study">
+    <strong>배운 내용을 확인해 볼까요?</strong>
+    <p>수업 노트를 바탕으로 문제를 준비합니다. 정답과 해설은 제출 후에 볼 수 있어요.</p>
+    <button class="primary" id="makePractice" onclick="requestPractice(this)">확인 문제 만들기</button></div>`;
   const core = p.questions.filter(q => !q.optional);
   return history + notice + `<div class="small dim" style="margin-bottom:8px">${core.filter(q => q.attempt).length} / ${core.length}문제 제출</div>` +
     p.questions.map(q => q.optional && !q.attempt && !q.grading
@@ -1057,12 +1089,14 @@ function sceneHtml(b, scene) {
 }
 function questionHtml(q, previous) {
     const t = q.attempt, sent = t ? null : board.sent[board.data.practice.path + "#" + q.n];
-    if (!t) return `<div class="q"><div class="qn">문제 ${q.n}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>` + (sent != null || q.grading
+    if (!t) return `<div class="q"><div class="qn">문제 ${q.n}${q.cloze ? " · 원문 확인" : ""}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>` + (sent != null || q.grading
         ? `<div class="row dim small">선생님이 채점하고 있어요… ${sent ? "내 답: " + esc(sent) : ""}</div>`
-        : `<textarea id="ans${q.n}" aria-label="문제 ${q.n} 답" maxlength="1000" placeholder="답을 제출하면 정답과 해설을 볼 수 있습니다."></textarea><div class="row"><button onclick="solve(${q.n})" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>제출</button></div>`) + "</div>";
+        : `<textarea id="ans${q.n}" aria-label="문제 ${q.n} 답" maxlength="1000" placeholder="답을 제출하면 정답과 해설을 볼 수 있습니다."></textarea><div class="row">
+          <label class="feedback-choice small"><input type="checkbox" id="follow${q.n}" checked>틀리면 추가 연습</label><button onclick="solve(${q.n})" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>제출</button></div>`) + "</div>";
     const cls = t.result === "정답" ? "right" : t.result === "오답" ? "wrong" : "open", who = {code:"코드의 채점", model:"모델의 채점", user:"직접 표시"}[t.by] ?? "";
     return `<div class="q ${cls}"><div class="qn">${previous >= 0 ? esc(t.at.slice(0,10)) + " · " : ""}문제 ${q.n}</div><div>${esc(q.question) || '<span class="dim">(문제 파일에 질문이 적히지 않았다)</span>'}</div>
       <div class="row"><span class="pill ${cls === "right" ? "act" : cls === "wrong" ? "bad" : "wait"}">${esc(t.result)}</span><span class="pill ${t.by === "code" ? "code" : ""}">${who}</span><span class="small">${esc(t.reason ?? "")}</span></div>
+      ${t.followup === false ? '<div class="small dim">해설만 보기 · 추가 연습과 오답 기록에 반영하지 않아요.</div>' : ""}
       <dl><dt>내 답</dt><dd>${esc(t.answer)}</dd>${t.quote ? `<dt>근거</dt><dd>"${esc(t.quote)}"</dd>` : ""}<dt>정답</dt><dd>${esc(q.answer)}</dd><dt>해설</dt><dd>${esc(q.explanation)}</dd></dl>
       <div class="row">${t.result === "미채점"
         ? `<span class="small dim">정답과 견주어 직접 표시한다:</span><button class="plain" onclick="mark(${q.n},'정답',${previous})">맞았다</button><button class="plain" onclick="mark(${q.n},'오답',${previous})">틀렸다</button>`
@@ -1082,13 +1116,13 @@ function boardDraw(s) {
   draw("boardWhat", b ? `<small>오늘 배울 것${b.concept.mastery ? " · " + esc(b.concept.mastery) : ""}</small><span id="boardTitle">${esc(b.concept.title)}</span>` : "<small>칠판</small>");
   if (b && b.practice) for (const q of b.practice.questions) if (q.attempt) {
     const key = b.practice.path + "#" + q.n;
-    delete board.sent[key]; board.drafts.delete(key);
+    delete board.sent[key]; board.drafts.delete(key); board.feedbackOnly.delete(key);
   }
   const mistakes = board.scene === 0 && b?.mistakes?.length ? `<details id="mistakes"><summary>오답 기록 ${b.mistakes.length}건 · 내가 틀린 부분 보기</summary>` +
     b.mistakes.map(m => `<p><span class="dim small">${esc(m.date)}</span><br>${esc(m.text)}</p>`).join("") + "</details>" : "";
   const html = b ? sceneHtml(b, board.scene) : `<div class="start-study">
     <strong>무엇을 공부할까요?</strong>
-    <p>배울 개념을 물어보면 이곳에 설명과 요약이 생깁니다. 가지고 있는 노트나 PDF부터 추가해도 됩니다.</p>
+    <p>배우고 싶은 내용을 적고 난이도를 골라 보세요. 첫 수업은 쉬운 비유부터 깊이 있는 응용까지 원하는 수준으로 시작할 수 있어요.</p>
     <div class="action-pair"><button class="primary" onclick="setRoom(''); $('text').focus()"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>질문 쓰기</button>
     <button onclick="$('srcOpen').click()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>내 자료 추가</button></div></div>`;
   const key = JSON.stringify([b?.concept.id, b?.explanation?.path, b?.practice?.path, board.scene]);
@@ -1096,12 +1130,21 @@ function boardDraw(s) {
   if (board.renderKey !== key) { delete drawn.boardBody; board.renderKey = key; }
   const keepHistory = $("history")?.open && board.historyConcept === b?.concept.id;
   board.historyConcept = b?.concept.id;
-  if (!draw("boardBody", mistakes + html)) return;
+  const changed = draw("boardBody", mistakes + html);
+  const make = $("makePractice");
+  if (make) {
+    make.disabled = s.busy?.label === "확인 문제 만들기" || s.queued > 0;
+    make.textContent = make.disabled ? "준비 중…" : "확인 문제 만들기";
+  }
+  if (!changed) return;
   document.querySelectorAll(".extraPractice").forEach(d => d.open = expanded.includes(d.dataset.n));
   if (keepHistory && $("history")) $("history").open = true;
   document.querySelectorAll("#boardBody .write > *").forEach((el, i) => el.style.setProperty("--i", i));
   document.querySelectorAll("#boardBody textarea").forEach(t => {
     const key = b.practice.path + "#" + t.id.slice(3);
+    const box = $("follow" + t.id.slice(3));
+    box.checked = !board.feedbackOnly.has(key);
+    box.onchange = () => box.checked ? board.feedbackOnly.delete(key) : board.feedbackOnly.add(key);
     t.value = board.drafts.get(key) || "";
     t.oninput = () => { t.setCustomValidity(""); board.drafts.set(key, t.value); };
   });
@@ -1123,14 +1166,20 @@ function openBoard(concept) {
   if (matchMedia("(max-width: 680px)").matches) setTab("board");
   refresh();
 }
+async function requestPractice(button) {
+  button.disabled = true;
+  const result = await post("/api/practice", {concept:board.data.concept.id});
+  if (result.error) button.disabled = false;
+}
 async function solve(n) {
   const p = board.data.practice, field = $("ans" + n), answer = field.value.trim();
   if (!answer) { field.focus(); field.setCustomValidity("답을 먼저 적어 주세요."); field.reportValidity(); return; }
   const key = p.path + "#" + n;
   if (key in board.sent) return;
+  const followup = $("follow" + n).checked;
   board.sent[key] = answer;
   boardDraw(lastState);
-  await post("/api/solve", {practice:p.path, n, answer});
+  await post("/api/solve", {practice:p.path, n, answer, followup});
   delete board.sent[key];
   await refresh();
   boardDraw(lastState);
@@ -1194,15 +1243,15 @@ $("quoteDrop").addEventListener("click", () => setQuote(null));
 $("say").addEventListener("submit", async e => {
   e.preventDefault();
   const input = $("text"), button = e.currentTarget.querySelector("button");
-  const original = input.value, dest = room, quote = quoted;
-  const text = original.trim() || (quote ? "이 부분이 이해가 안 돼요. 더 쉽게 풀어서 설명해 주세요." : "");
+  const original = input.value, dest = room, quote = quoted, level = $("lessonLevel").value;
+  const text = original.trim() || (quote ? (level ? "이 부분을 선택한 난이도로 설명해 주세요." : "이 부분이 이해가 안 돼요. 더 쉽게 풀어서 설명해 주세요.") : "");
   if (!text || button.disabled) return;
   button.disabled = true;
-  const j = await post("/api/chat", {text, concept:dest || "", quote:quote?.text || ""});
+  const j = await post("/api/chat", {text, concept:dest || "", quote:quote?.text || "", level});
   button.disabled = false;
   if (j.error) return;
-  if (dest === room && original === input.value && quote === quoted) { input.value = ""; setQuote(null); }
-  else if (dest !== room && drafts.get(dest)?.value === original && drafts.get(dest)?.quote === quote) drafts.delete(dest);
+  if (dest === room && original === input.value && quote === quoted && level === $("lessonLevel").value) { input.value = ""; $("lessonLevel").value = ""; setQuote(null); }
+  else if (dest !== room && drafts.get(dest)?.value === original && drafts.get(dest)?.quote === quote && drafts.get(dest)?.level === level) drafts.delete(dest);
 });
 $("chat").addEventListener("click", e => {
   const log = e.target.closest("[data-event]");
@@ -1248,10 +1297,11 @@ $("newConcept").addEventListener("submit", async e => {
   if (!name || button.disabled) return;
   button.disabled = true;
   switchRoom("");
-  const res = await post("/api/chat", {text:name + "에 대해 처음부터 설명해 줘"});
+  const level = $("newLevel").value;
+  const res = await post("/api/topic", {topic:name, level});
   button.disabled = false;
   if (res.error) return;
-  if (input.value.trim() === name) input.value = "";
+  if (input.value.trim() === name && $("newLevel").value === level) { input.value = ""; $("newLevel").value = ""; }
   if (!room && matchMedia("(max-width: 680px)").matches) setTab("home");
 });
 function toggleBasis(path) {      // 칠판에 올린 개념의 근거 자료를 넣고 뺀다. 이벤트가 되어 코드가 개념 노트를 고친다

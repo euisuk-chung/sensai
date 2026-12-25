@@ -12,7 +12,8 @@ from pathlib import Path
 
 from sensai.workspace import Workspace
 
-LEVELS = ("ELI5", "입문", "전공자", "전문가")
+LEVEL_LABELS = {"ELI5": "아주 쉽게", "입문": "기초", "전공자": "심화", "전문가": "응용"}
+LEVELS = tuple(LEVEL_LABELS)
 LIMITS = {"name": 20, "goal": 300, "style": 100}
 
 

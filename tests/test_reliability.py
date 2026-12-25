@@ -45,13 +45,17 @@ def test_reissue_copied_mistake_and_reworded_prompt(ws, monkeypatch):
     out = {}
     result = lesson_review.review(ws, concept, body, ctx, out)
     audit = out["practice_review"]
-    assert audit["passed"] and audit["replaced"] == [1, 2]
-    for q in contracts.questions(result)[:2]:
+    assert audit["passed"] and len(audit["replaced"]) == 2
+    assert {audit["items"][i-1]["draft_number"] for i in audit["replaced"]} == {1, 2}
+    for i in audit["replaced"]:
+        q = contracts.questions(result)[i-1]
+        assert q["explanation"] == audit["items"][i-1]["quote"]
         assert q["question"].split(". ", 1)[1].replace("〔빈칸〕", q["answer"]) == q["explanation"]
         assert q["explanation"] in [s for _, s in lesson_review.passages(ws, concept)]
     closed = body.replace("모델이 함수를 직접 실행한다고 답함", "아니요, 모델은 함수를 직접 실행하지 않습니다.")
     assert lesson_review.review(ws, concept, closed, ctx, out)
-    assert 1 in out["practice_review"]["replaced"]
+    audit = out["practice_review"]
+    assert 1 in {audit["items"][i-1]["draft_number"] for i in audit["replaced"]}
     monkeypatch.setattr(lesson_review, "passages", lambda *_: [("/one", "독립적인 원문 한 문장만 있는 경우입니다.")])
     assert lesson_review.review(ws, concept, body, ctx, out) is None
     assert not out["practice_review"]["passed"]

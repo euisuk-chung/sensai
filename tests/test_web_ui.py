@@ -78,15 +78,21 @@ async def _check_ui(port):
             await wait_for(f"$('side').hidden && board.scene === {scene} && board.data?.concept.id === 'tool-calling'")
         await tab.size(1440, 900)
         await js("setRoom('')")
-        await wait_for("!!document.querySelector('[data-example]')")
-        await js("document.querySelector('[data-example]').click()")
+        await wait_for("$('talkWhat').textContent === '자유 질문'")
+        assert await js("document.querySelectorAll('[data-example]').length === 3")
+        assert await js("$('lessonLevel').length === 5 && $('newLevel').length === 5")
+        await js("$('lessonLevel').value='전문가'; document.querySelector('[data-example]').click()")
         assert await js("document.activeElement === $('text') && !!$('text').value")
         await js("$('text').value='초안'; document.querySelector('[data-example]').click()")
         assert await js("$('text').value === '초안'")
         # 같은 탭에서 문제와 질문을 작성한 채 창을 반복해서 줄였다가 키운다.
         await js("openBoard('tool-calling'); $('scenes').children[3].click()")
         await wait_for("!!$('ans1')")
-        await js("""$('ans1').value='작성 중인 답'; $('ans1').dispatchEvent(new Event('input'));
+        assert await js("$('lessonLevel').value === '' && $('lessonLevel').options[0].text.includes('심화')")
+        await js("setRoom('')")
+        assert await js("$('lessonLevel').value === '전문가' && $('text').value === '초안'")
+        await js("openBoard('tool-calling'); setScene(3); $('follow1').click(); setScene(0); setScene(3)")
+        await js("""$('lessonLevel').value='입문'; $('ans1').value='작성 중인 답'; $('ans1').dispatchEvent(new Event('input'));
                     $('text').value='질문 초안'; $('text').focus()""")
         sizes = [
             (1920, 1080), (1600, 810), (1280, 720), (1100, 585), (1100, 584), (1100, 480),
@@ -94,6 +100,7 @@ async def _check_ui(port):
         ]
         for width, height in sizes:
             await check_layout(tab, width, height)
+            assert await js("!$('follow1').checked && $('lessonLevel').value === '입문'")
             assert await js("document.activeElement === $('text')"), (width, height)
             assert await js("$('ans1').value === '작성 중인 답' && $('text').value === '질문 초안'")
             assert await js("$('boardConcept').value === 'tool-calling' && $('scenes').children[3].ariaPressed === 'true'")
@@ -169,7 +176,7 @@ async def check_layout(tab, width, height, *, library=False):
         const visible = s => [...document.querySelectorAll(s)].filter(el => el.offsetWidth);
         const panels = visible('.toc-sec, .board, .talk').map(el => el.getBoundingClientRect());
         const forms = visible('#newConcept, #say');
-        const controls = 'header,main,.talk,.board,.tray,.toc-sec,.srcs,.source-actions,#scenes,#chips,#chat,#say,#boardScroll';
+        const controls = 'header,main,.talk,.board,.tray,.toc-sec,.srcs,.source-actions,#scenes,#chips,#chat,#say,#boardScroll,.level-picker,#newConcept';
         resolve({
             columns: panels.length,
             aligned: new Set(panels.map(r => r.top)).size === 1,
@@ -180,7 +187,7 @@ async def check_layout(tab, width, height, *, library=False):
             tabs: new Set(visible('#scenes button').map(el => el.offsetTop)).size,
             fields: forms.every(f => f.querySelector('input').offsetHeight === f.querySelector('button').offsetHeight),
             overflow: visible(controls).filter(el => el.scrollWidth > el.clientWidth+1).map(el => el.id || el.className),
-            actions: visible('#say button, #srcOpen, #studyToggle').every(el => {
+            actions: visible('#say button, #lessonLevel, #srcOpen, #studyToggle').every(el => {
                 const r = el.getBoundingClientRect();
                 return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
             }),

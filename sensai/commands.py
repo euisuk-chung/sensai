@@ -25,7 +25,7 @@ HELP = (
     "이렇게 말하면 알아들어요:\n"
     "- 선생님의 성격: \"스파르타로 바꿔 줘\", \"독설로\", \"친절한 선생님으로\", \"성격: (직접 적은 글)\"\n"
     "- 학습 시간: \"하루 20분으로\"\n"
-    "- 설명 수준: \"수준을 입문으로\" (" + ", ".join(memory.LEVELS) + ")\n"
+    "- 기본 난이도: \"난이도를 기초로\" (" + ", ".join(memory.LEVEL_LABELS.values()) + ")\n"
     "- 호칭: \"○○라고 불러 줘\"\n"
     "- 목표와 설명 방식: \"목표: …\", \"설명 방식: …\"\n"
     "- \"지금 설정 보여 줘\", \"방금 만든 것 취소해 줘\"\n"
@@ -104,9 +104,9 @@ def parse(text: str) -> Command:
         if word in text:
             return Command("profile", {"persona": name, "persona_note": ""}, f"선생님의 성격: {name}")
     if re.search(r"(수준|레벨|난이도|눈높이)", text):
-        for level in memory.LEVELS:
-            if level.lower() in text.lower():
-                return Command("profile", {"level": level}, f"설명 수준: {level}")
+        for level, label in memory.LEVEL_LABELS.items():
+            if level.lower() in text.lower() or label in text:
+                return Command("profile", {"level": level}, f"기본 난이도: {label}")
     if re.search(r"(설정|상태).*(보여|알려|뭐|어때|확인)|^(지금\s*)?설정$", text):
         return Command("show")
     return Command("unknown", say="무슨 설정을 바꾸려는지 알아듣지 못했어요.\n\n" + HELP)

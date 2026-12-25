@@ -174,14 +174,16 @@ def check(kind: str, body: str, ctx: dict[str, Any]) -> list[str]:
 
     if kind == "research":
         text = need("설명", MIN_EXPLANATION_CHARS)
-        if any(_same_text(text, old) for old in ctx.get("previous") or []):  # 통하지 않은 설명을 다시 내면 새 설명이 아니다
-            missing.append("'## 설명'의 글이 지난 설명과 글자 그대로 같다. 지난 설명은 통하지 않았다. 같은 내용을 다른 문장과 다른 예로 새로 쓴다")
+        if re.search(r"(?:보통|대개|일반적으로)\s+(?:늘|항상|언제나)(?!\w)", body):
+            missing.append("조건이 있는 표현과 항상 성립한다는 표현이 겹친다. 자료의 조건을 유지해 설명과 확인 질문을 고친다")
+        if any(_same_text(text, old) for old in ctx.get("previous") or []):
+            missing.append("'## 설명'의 글이 지난 설명과 글자 그대로 같다. 같은 내용을 다른 문장과 다른 예로 새로 쓴다")
         if ctx.get("level") == "ELI5":
             need("비유가 맞지 않는 지점")
         need("스스로 확인")
         edges = diagram_edges(need("도식"))
         if len(edges) < MIN_EDGES:
-            missing.append(f"도식의 화살표가 {len(edges)}개다. '- 앞 -> 뒤' 형식의 줄이 {MIN_EDGES}개 이상 있어야 한다. 설명에서 일어나는 일을 순서대로 한 줄에 한 단계씩 적는다")
+            missing.append(f"도식의 화살표가 {len(edges)}개다. '- 앞 -> 뒤' 형식의 줄이 {MIN_EDGES}개 이상 있어야 한다. 풀이의 순서나 개념 사이의 관계를 한 줄에 하나씩 적는다")
         if len(set(edges)) < len(edges):
             missing.append("도식에 같은 줄이 두 번 있다. 줄마다 다른 단계를 적는다")
         if any(node in ("첫 단계", "다음 단계", "그다음 단계") for edge in edges for node in edge):

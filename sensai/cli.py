@@ -149,7 +149,17 @@ def cmd_init(args) -> None:
 
 def cmd_ask(args) -> None:
     ws, _ = open_workspace()
-    run(new_event("question", text=args.text, concept=args.concept or guess_concept(ws, args.text)), args)
+    changes = {"requested_level": args.level} if args.level else {}
+    concept = args.concept or guess_concept(ws, args.text)
+    if args.topic:
+        from sensai.classify import named_topic
+        if not args.topic.strip():
+            sys.exit("배우고 싶은 주제를 적어 주세요.")
+        routed = named_topic(ws, args.topic.strip())
+        concept = routed.concept
+        if routed.title:
+            changes["title"] = routed.title
+    run(new_event("question", text=args.text, concept=concept, changes=changes), args)
 
 
 def cmd_add(args) -> None:
@@ -297,7 +307,10 @@ def main() -> None:
     p.add_argument("--from", dest="source", help="이 폴더(예: examples/demo)를 복사해서 시작한다")
     p = add("ask", cmd_ask, "질문한다", approval=True)
     p.add_argument("text")
-    p.add_argument("--concept", help="개념 식별자. 생략하면 질문에 이름이 들어 있는 개념을 찾는다")
+    p.add_argument("--level", choices=knowledge.LEVELS, help="이번 수업의 난이도")
+    topic = p.add_mutually_exclusive_group()
+    topic.add_argument("--topic", help="배우고 싶은 주제 이름")
+    topic.add_argument("--concept", help="개념 식별자. 생략하면 질문에 이름이 들어 있는 개념을 찾는다")
     p = add("add", cmd_add, "자료를 넣는다", approval=True)
     p.add_argument("file")
     p = add("quiz", cmd_quiz, "확인 문제의 채점 결과를 남긴다", approval=True)

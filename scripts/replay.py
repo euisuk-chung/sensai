@@ -71,9 +71,11 @@ def check(expect: dict, record: dict, ws: Workspace, store: Store) -> list[str]:
                 failed.append("실행 가능한 학습 과제가 없다")
         elif key in ("action", "decided_by", "model_calls"):
             want(key, record.get(key), expected)
-        elif key == "level_not":
+        elif key in ("level", "level_not"):
             level = record["judgment"].get("level_adjusted", {}).get("used") or decision.get("explanation_level")
-            if not level or level == expected:
+            if key == "level":
+                want(key, level, expected)
+            elif not level or level == expected:
                 failed.append(f"설명 수준이 그대로다: {expected}")
         elif key == "outputs":
             want("outputs", len(outputs), expected)
@@ -172,8 +174,12 @@ def run_once(args) -> dict:
         if replay.get("copy"):  # 이벤트 직전에 사용자가 파일을 바꿔 놓은 상황
             shutil.copyfile(example / replay["copy"]["from"], ws.root / replay["copy"]["to"])
         answer = replay.get("approval", "reject")  # 답이 적혀 있지 않으면 거절한다
+        expected = dict(expects[i])
+        if expected.get("level") == "previous":
+            concept = knowledge.find_concept(ws, event.concept or "")
+            expected["level"] = concept.meta.get("last_level") if concept else None
         record = process(event, ws, store, approver=lambda _e, reqs, a=answer: [a] * len(reqs))
-        failed = check(expects[i], record, ws, store)
+        failed = check(expected, record, ws, store)
         passed += not failed
         tokens = record.get("tokens", {})
         t_in, t_out = (sum(u[k] for u in tokens.values()) for k in ("input", "output"))

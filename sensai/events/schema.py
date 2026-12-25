@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 EventType = Literal[
-    "question", "quiz_result", "source_added", "correction", "profile_changed", "review_due", "cancel",
+    "question", "quiz_result", "source_added", "correction", "profile_changed", "review_due", "practice_requested", "cancel",
     "basis_changed", "web_search",
 ]
 

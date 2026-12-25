@@ -112,11 +112,7 @@ def process(event: Event, ws: Workspace, store: Store, approver: Approver) -> di
                 + "; ".join(record["judgment"]["attempts"][-1].get("problems", ["모델 호출 실패"])),
                 "code:verification_failed",
             )
-        # 설명 수준의 상한은 기록으로 정해진다. 모델이 넘겨 고르면 코드가 내리고 그 사실을 남긴다.
-        ceiling = book.extra.get("level_ceiling")
-        if decision.action == "act" and ceiling and knowledge.LEVELS.index(decision.explanation_level) > knowledge.LEVELS.index(ceiling):
-            record["judgment"]["level_adjusted"] = {"model": decision.explanation_level, "used": ceiling, "by": "code"}
-            decision.explanation_level = ceiling
+        # 학생이 선택한 수업 난이도를 모델의 추정값보다 우선한다.
         fixed = book.extra.get("level_fixed")
         if decision.action == "act" and fixed and decision.explanation_level != fixed:
             record["judgment"]["level_adjusted"] = {"model": decision.explanation_level, "used": fixed, "by": "code"}
@@ -274,7 +270,7 @@ def _inspect(book, ws, ctx) -> dict[str, list[str]]:
 def _record_lines(kind, event, decision, verified, book, profile, body) -> list[str]:
     """결과물 맨 위에 코드가 적는 사실. 모델이 옮겨 적다 틀릴 수 있는 것만 담는다."""
     label = {"question": "질문", "quiz_result": "채점 기록", "correction": "정정", "source_added": "자료",
-             "profile_changed": "프로필 변경", "review_due": "복습 예정"}[event.type]
+             "profile_changed": "프로필 변경", "review_due": "복습 예정", "practice_requested": "확인 문제 요청"}[event.type]
     said = event.text or event.path or (f"복습일이 된 개념 {event.concept}" if event.type == "review_due" else "") or ", ".join(f"{k} → {v}" for k, v in event.changes.items())
     lines = [f"**{label}** ({event.id}, {event.date}): {said}", f"**판단**: {decision.reason}"]
     lines += [f"**판단 근거**: \"{v['quote']}\" — {v['path']}" for v in verified]
@@ -452,7 +448,7 @@ def _update_state(event, decision, book, ws, store, execution) -> None:
             changes["last_level"] = decision.explanation_level
         if approved:
             changes["next_review"] = book.calendar[1]
-    if concept and book.kind == "review" and book.outputs["practice"] in execution["outputs"]:
+    if concept and event.type == "review_due" and book.outputs["practice"] in execution["outputs"]:
         gap = REVIEW_GAP_DAYS[bool(concept.valid_misconceptions)]
         changes["next_review"] = (date.fromisoformat(event.date) + timedelta(days=gap)).isoformat()
     undo: dict[str, Any] = {"concept": book.concept, "fields": {}}

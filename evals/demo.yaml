@@ -7,7 +7,7 @@
   reviewed: true
   action: act
   decided_by: model
-  level_not: 전공자
+  level: 입문
   outputs: 2
   complete: true
   approvals: [reject]
@@ -64,12 +64,12 @@
   decided_by: model
   calendar_exists: false
 
-# 9. 새 오답: 더 쉬운 설명과 연습. 거절된 복습 제안은 다시 올리지 않는다.
+# 9. 새 오답: 같은 난이도로 다른 설명과 연습. 거절된 복습 제안은 다시 올리지 않는다.
 - event: evt-0008
   reviewed: true
   action: act
   decided_by: model
-  level_not: 입문
+  level: previous
   outputs: 2
   complete: true
   approvals: []

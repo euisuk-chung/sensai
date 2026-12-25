@@ -2,9 +2,15 @@
 
 # SensAI · A personal AI tutor that remembers where you got stuck
 
-Ask how an AI agent remembers things. SensAI reads the material you select, writes a concept note and opens a conversation for that topic. When you come back, your earlier questions, sources and mistakes are there together.
+Choose a topic and the depth you want. Start with examples when comparing fractions and ask for a closer reading of a poem in another lesson. Each topic keeps its own questions, materials and most recent difficulty.
 
-[Watch the 2:52 demo in Korean](https://youtu.be/ifQHVTqLlVA) · [See how a mistake leads to new practice](https://youtu.be/ifQHVTqLlVA?t=98) · [Read the sample run](docs/sample-run/report.md)
+In **자유 질문** (open questions), select **난이도** (difficulty). Choose **아주 쉽게** for analogies, **기초** for worked examples, **심화** for reasoning or **응용** for applications and limits. After the first lesson, open **문제 → 확인 문제 만들기** to request practice. Clear **틀리면 추가 연습** before submitting for feedback only. A wrong answer alone leaves your difficulty unchanged.
+
+[Subject and difficulty evaluation (Korean)](docs/SUBJECT_EVALUATION.md) covers 16 first lessons, 12 practice items and eight grading checks. Run `uv run python scripts/subject_eval.py` to list the examples without making API calls.
+
+![Choosing a topic and difficulty in an empty workspace](docs/assets/choose-topic.jpg)
+
+[Watch the 2:52 demo in Korean](https://youtu.be/ifQHVTqLlVA) · [See how a mistake leads to new practice](https://youtu.be/ifQHVTqLlVA?t=98) · [Read the original hackathon run](docs/sample-run/report.md)
 
 ![SensAI with topics and sources on the left, a chalkboard in the center and a conversation on the right](docs/assets/screen-dark.jpg)
 

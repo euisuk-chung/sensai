@@ -39,10 +39,10 @@ def test_unknown_concept_gets_a_new_note_in_its_topic(ws, store):
     assert isinstance(playbooks.build(unknown, ingest(unknown, ws, store), ws, store), str)
 
 
-def test_first_explanation_is_capped_at_the_profile_level(ws, store):
+def test_first_explanation_defaults_to_profile_level(ws, store):
     q = event("e1", "question", concept="agent-memory", text="장기 기억이 뭐야?")
     book = playbooks.build(q, ingest(q, ws, store), ws, store)
-    assert book.kind == "new_concept" and book.extra["level_ceiling"] == "전공자"  # 예제 프로필의 수준
+    assert book.kind == "new_concept" and book.extra["level_fixed"] == "전공자"  # 예제 프로필의 수준
 
 
 def _decision():
@@ -51,12 +51,12 @@ def _decision():
     return Decision(action="act", reason="이유", explanation_level="전공자", evidence=[Evidence(path="/p", quote="q")])
 
 
-def test_repeat_question_gets_a_lower_level_ceiling_from_code(ws, store):
+def test_neutral_repeat_preserves_level_last_used(ws, store):
     q = event("e1", "question", concept="tool-calling", text="다시 설명해 줘")
     verdict = ingest(q, ws, store)
     book = playbooks.build(q, verdict, ws, store)
-    assert book.extra["level_ceiling"] == "입문"  # 마지막 설명 수준은 전공자
-    assert any("입문 이하" in f for f in verdict.facts)
+    assert book.extra["level_fixed"] == "전공자"
+    assert any("기존 난이도를 유지" in f for f in verdict.facts)
 
 
 def test_revised_source_supersedes_the_old_summary(ws, store):

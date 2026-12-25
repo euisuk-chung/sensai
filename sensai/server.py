@@ -197,6 +197,8 @@ class App:
             return f"{call}{recap['quote']}\n\n근거 · {recap['path']}\n새 수업이나 일정은 추가하지 않았어요."
         by = record["decided_by"]
         if by.startswith("code:"):
+            if by in ("code:feedback_only", "code:practice_ready"):
+                return reason
             said = SAID_BY_RULE.get(by.split(":", 1)[1])
             if said and by == "code:chatter":
                 said = call + said
@@ -240,11 +242,19 @@ class App:
         return process(event, self.ws, self.store(), lambda _e, _r: None)  # 승인은 화면의 카드에서 받는다
 
     # 화면에서 오는 일
-    def chat_message(self, text: str, concept: str = "", quote: str = "") -> None:
+    def chat_message(self, text: str, concept: str = "", quote: str = "", *, level: str = "", topic: str = "") -> str | None:
         """대화 한 마디. concept은 그때 칠판에 올라 있던 개념이다("더 쉽게" 같은 짧은 말이 가리키는 것).
 
         quote는 칠판에서 끌어 온 문장이다. 인용이 있으면 그 칠판의 개념에 대한 질문이라 분류하지 않는다(코드가 정한다).
         """
+        if level != "" and level not in knowledge.LEVELS:
+            return "난이도를 목록에서 골라 주세요."
+        requested = {"requested_level": level} if level else {}
+        if topic:
+            if not isinstance(topic, str) or not topic.strip() or len(topic) > 60 or concept or quote:
+                return "새 주제 이름을 60자 이내로 적어 주세요."
+            topic = " ".join(topic.split())
+            text = f"{topic}에 대해 설명해 줘"
         known = bool(concept and knowledge.find_concept(self.ws, concept))
         quote = " ".join(quote.split())[:MAX_QUOTE_CHARS]
         if quote and known:
@@ -253,7 +263,10 @@ class App:
             self.last_concept = concept
 
             def about_board():
-                record = self._process(_event("question", text=asked, concept=concept))
+                from sensai.classify import in_room
+                # 인용된 문장 속 난이도 표현은 학습자의 요청이 아니다.
+                changes = {"level_shift": 0, **in_room(text, concept).changes, **requested}
+                record = self._process(_event("question", text=asked, concept=concept, changes=changes))
                 record["routing"] = {"concept": concept, "by": "code", "note": "칠판의 인용에 대한 질문"}
                 return record
 
@@ -263,7 +276,7 @@ class App:
         if known:
             self.last_concept = concept
 
-        asked = ASKS_WEB.search(text)
+        asked = None if topic else ASKS_WEB.search(text)
         if asked and asked.group(2).strip():  # 웹에서 찾아 달라는 말은 검색 이벤트다
             return self.submit(f"웹 검색: {asked.group(2)[:30]}", lambda: self._process(_event("web_search", text=asked.group(2).strip())))
 
@@ -271,13 +284,16 @@ class App:
             from sensai import classify
             from sensai.events.ingest import is_chatter
 
-            if is_chatter(text):   # 인사는 어느 개념의 질문도 아니다. 답은 말한 방에 적는다
+            if not topic and is_chatter(text):   # 인사는 어느 개념의 질문도 아니다. 답은 말한 방에 적는다
                 record = self._process(_event("question", text=text))
                 record["say"] = {"concept": here}
                 return record
             # 개념의 대화방에서 한 질문은 그 개념의 질문이다(코드). 자유 질문 방에서만 분류한다
-            routed = classify.in_room(text, here) if here else classify.route(self.ws, text, None)
-            changes = dict(routed.changes)
+            if topic:
+                routed = classify.named_topic(self.ws, topic)
+            else:
+                routed = classify.in_room(text, here) if here else classify.route(self.ws, text, None)
+            changes = {**routed.changes, **requested}
             if routed.title:
                 changes["title"] = routed.title
             if routed.concept:
@@ -563,7 +579,7 @@ class App:
                 if not all(q[k] for k in ("question", "answer", "explanation")):
                     out["practice_incomplete"] = True
                     continue
-                item = {"n": n, "question": q["question"], "attempt": tried,
+                item = {"n": n, "question": q["question"], "attempt": tried, "cloze": lesson_review.is_cloze(q["question"]),
                         "grading": (path, n) in self._grading and not tried}
                 # 같은 해설을 사실상 같은 말로 다시 묻는 경우만 선택 연습으로 남긴다.
                 # 번호는 파일 기준으로 유지해야 이전 채점 및 정정 기록과 일치한다.
@@ -608,10 +624,13 @@ class App:
 
     def _quiz_event(self, concept: str, practice: str, n: int, q: dict[str, str], answer: str, grade: grading.Grade) -> Event:
         return _event("quiz_result", concept=concept, text=f"확인 문제 '{q['question']}'에 '{answer}'라고 답함",
-                      changes={"result": grade.result, "practice": practice, "n": n, "grading": grade.as_dict()})
+                      changes={"result": grade.result, "practice": practice, "n": n, "grading": grade.as_dict(),
+                               "student_answer": answer})
 
-    def solve(self, practice: str, n: int, answer: str) -> str | None:
+    def solve(self, practice: str, n: int, answer: str, *, followup: bool = True) -> str | None:
         """칠판에서 낸 답을 채점하고 채점 이벤트로 넣는다."""
+        if not isinstance(followup, bool):
+            return "추가 연습 여부를 선택해 주세요."
         found = self._question(practice, n)
         if found is None:
             return "없는 문제예요."
@@ -649,6 +668,10 @@ class App:
                 return None
             tried = {"practice": practice, "n": n, "answer": answer, "at": _now().isoformat(timespec="seconds"), **grade.as_dict()}
             event = None if grade.result == grading.UNGRADED else self._quiz_event(concept, practice, n, q, answer, grade)
+            if not followup:
+                tried["followup"] = False
+                if event:
+                    event.changes["followup"] = False
             if event:
                 tried["event"] = event.id
             with self._study_lock:
@@ -684,6 +707,8 @@ class App:
                            changes={"result": result})
         else:
             event = self._quiz_event(concept, practice, n, q, tried["answer"], grading.Grade(result, "user", "사용자가 직접 표시했다."))
+        if tried.get("followup") is False:
+            event.changes["followup"] = False
         tried.update(result=result, by="user", reason="사용자가 직접 표시했다.", event=event.id, **({"corrected": before} if before else {}))
         tried.pop("quote", None)
         self._save_attempts()
@@ -713,7 +738,7 @@ class App:
             "preset": settings.preset,
             "cloud": bool(getattr(settings, "allow_cloud", False)),
             "profile": knowledge.load_profile(self.ws),
-            "memory": memory.path(self.ws).exists(), "levels": list(memory.LEVELS),
+            "memory": memory.path(self.ws).exists(), "levels": list(memory.LEVELS), "level_names": memory.LEVEL_LABELS,
             "persona": dict(zip(("name", "text"), soul.current(knowledge.load_profile(self.ws))))
             | {"presets": soul.PRESETS, "custom": soul.CUSTOM, "max": soul.MAX_NOTE},
             "busy": self.current and {"label": self.current["label"], "seconds": round(time.time() - self.current["since"]),
@@ -869,7 +894,10 @@ def make_handler(app: App):
                 return self._send({"error": "JSON이 아니다"}, 400)
             path, error = urlparse(self.path).path, None
             if path == "/api/chat" and str(body.get("text", "")).strip():
-                app.chat_message(str(body["text"]).strip()[:2000], str(body.get("concept") or ""), str(body.get("quote") or ""))
+                error = app.chat_message(str(body["text"]).strip()[:2000], str(body.get("concept") or ""),
+                                         str(body.get("quote") or ""), level=body.get("level", ""))
+            elif path == "/api/topic" and body.get("topic"):
+                error = app.chat_message("", topic=body["topic"], level=body.get("level", ""))
             elif path == "/api/chat/clear":
                 error = app.clear_chat(str(body.get("concept") or ""), str(body.get("channel") or ""))
             elif path == "/api/setup" and str(body.get("text", "")).strip():
@@ -898,8 +926,11 @@ def make_handler(app: App):
             elif path == "/api/basis" and body.get("concept") and isinstance(body.get("sources"), list):
                 app.simple("근거 자료 바꾸기", _event("basis_changed", concept=str(body["concept"]),
                                                 changes={"sources": [str(s) for s in body["sources"]][:knowledge.MAX_BASIS]}))
+            elif path == "/api/practice" and body.get("concept"):
+                app.simple("확인 문제 만들기", _event("practice_requested", concept=str(body["concept"]), text="이 수업의 확인 문제를 만들어 줘."))
             elif path == "/api/solve" and str(body.get("answer", "")).strip():
-                error = app.solve(str(body.get("practice", "")), int(body.get("n") or 0), str(body["answer"]).strip())
+                error = app.solve(str(body.get("practice", "")), int(body.get("n") or 0), str(body["answer"]).strip(),
+                                  followup=body.get("followup", True))
             elif path == "/api/mark" and body.get("result") in (grading.RIGHT, grading.WRONG):
                 error = app.mark(str(body.get("practice", "")), int(body.get("n") or 0), body["result"])
             elif path == "/api/llm":  # 키 값은 받기만 하고 돌려주지 않는다

@@ -26,7 +26,7 @@ class FakeExecutor:
         for kind, path in self.book.outputs.items():
             real = self.ws.resolve(path)
             real.parent.mkdir(parents=True, exist_ok=True)
-            real.write_text(filled(kind, {"level": "입문"}), encoding="utf-8")
+            real.write_text(filled(kind, {"level": self.book.extra.get("level_fixed", "입문")}), encoding="utf-8")
         title, day = self.book.calendar
         request = {"name": "update_calendar", "args": {"title": title, "date": day}}
         return {"__interrupt__": [SimpleNamespace(value={"action_requests": [request]})]}
