@@ -1,3 +1,5 @@
+**한국어** · [English](README.en.md) · [简体中文](README.zh-CN.md) · [English quickstart](docs/QUICKSTART.en.md)
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png">
   <img src="docs/assets/hero.png" alt="SensAI" width="100%">
@@ -7,7 +9,7 @@
 
 “장기 기억과 단기 기억은 뭐가 달라?”처럼 처음 배우는 내용을 자유롭게 물어보세요. SensAI가 선택한 자료를 읽고 개념별 노트와 대화방을 만듭니다. 다음에는 그 방에서 지난 질문과 오답을 이어서 공부할 수 있습니다.
 
-[English quickstart](docs/QUICKSTART.en.md) · [사용법](docs/USER_GUIDE.md) · [동작 원리](docs/ARCHITECTURE.md) · [실행 기록과 검증](docs/EVALUATION.md) · [문제 해결](docs/TROUBLESHOOTING.md)
+[데모 영상 2분 52초](https://youtu.be/ifQHVTqLlVA) · [오답 후 새 연습부터 보기](https://youtu.be/ifQHVTqLlVA?t=98) · [사용법](docs/USER_GUIDE.md) · [동작 원리](docs/ARCHITECTURE.md) · [실행 기록과 검증](docs/EVALUATION.md) · [문제 해결](docs/TROUBLESHOOTING.md)
 
 **바로 확인하기** · [실행 기록 16건](docs/sample-run/report.md)에서 11번의 첫 수업, 08번의 기존 노트 답변과 09번의 [새 문제와 해설](docs/sample-run/practice.md)을 확인하세요. [설명 수준만 바꾼 비교](docs/sample-run/level-only.md)에서도 같은 입력을 사용했습니다.
 
@@ -17,9 +19,11 @@
 
 ## 처음 실행하기
 
-레포를 내려받거나 ZIP을 푼 뒤 **저장소 최상위 폴더**에서 실행합니다. Python 3.12, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com)가 필요합니다. Ollama를 먼저 실행하고 아래 명령으로 모델을 준비합니다.
+Python 3.12 이상, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com)가 필요합니다. Ollama를 먼저 실행하고 아래 명령을 실행합니다. ZIP을 받았다면 압축을 푼 프로젝트 폴더에서 `uv sync --locked`부터 시작하세요.
 
 ```bash
+git clone https://github.com/euisuk-chung/sensai.git
+cd sensai
 uv sync --locked
 ollama pull qwen3-vl:8b-instruct
 uv run sensai init --from examples/demo

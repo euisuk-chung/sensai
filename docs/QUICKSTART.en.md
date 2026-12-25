@@ -1,3 +1,5 @@
+[한국어](../README.md) · [English README](../README.en.md) · [简体中文](../README.zh-CN.md)
+
 # SensAI · From your first question to your next lesson
 
 SensAI runs a single-user study workspace on your desktop. It connects questions, mistakes, source notes and review sessions by concept. The interface, teaching prompts and sample materials are in Korean.
